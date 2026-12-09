@@ -94,3 +94,42 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail  text NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS audit_log_at_idx ON audit_log (at DESC);
+
+-- Visitor accounts (travellers who sign up on the site). Passwords: scrypt with a per-user salt.
+CREATE TABLE IF NOT EXISTS users (
+  id              bigserial PRIMARY KEY,
+  email           text NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) BETWEEN 3 AND 254),
+  name            text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  password_salt   text NOT NULL,
+  password_hash   text NOT NULL,
+  email_verified  boolean NOT NULL DEFAULT false,
+  lang            text NOT NULL DEFAULT 'en',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  last_login_at   timestamptz
+);
+
+-- Visitor sessions. Only a SHA-256 hash of the cookie token is stored.
+CREATE TABLE IF NOT EXISTS user_sessions (
+  token_hash  text PRIMARY KEY,
+  user_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS user_sessions_user_idx ON user_sessions (user_id);
+CREATE INDEX IF NOT EXISTS user_sessions_expires_idx ON user_sessions (expires_at);
+
+-- One-time 6-digit codes sent by e-mail: 'verify' (confirm the address) and 'reset' (new password).
+-- Only a hash of the code is stored; a code lives 15 minutes and allows 5 tries.
+CREATE TABLE IF NOT EXISTS email_codes (
+  user_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  purpose     text NOT NULL CHECK (purpose IN ('verify', 'reset')),
+  code_hash   text NOT NULL,
+  attempts    int NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL,
+  PRIMARY KEY (user_id, purpose)
+);
+
+-- Requests sent by a signed-in visitor are linked to the account ("My requests").
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS user_id bigint REFERENCES users (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS requests_user_idx ON requests (user_id, created_at DESC);

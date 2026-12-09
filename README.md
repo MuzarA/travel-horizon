@@ -5,7 +5,8 @@ Built to **Technical Requirements v2**.
 
 - Public site in **English, Kyrgyz and Russian**: home page (hero, the feeling, journeys, the land, how it works, local hosts, planner, seasons, FAQ, quote), catalogue of 10 destinations with a page each, 9 trip ideas with a page each, local hosts, “Become a host”, “Before you go”, contact.
 - Trip planner: 3 durations × 3 moods = 9 route ideas, each can be requested in one step.
-- **Backend + PostgreSQL database:** requests, hosts, site texts, photos, admin sessions, login attempts, stats and the audit log are rows in 8 tables (`db/schema.sql`).
+- **Visitor accounts:** sign up with e-mail and password, a 6-digit confirmation code by e-mail, sign in, password reset by e-mail, “My account” with the visitor’s requests and their status (EN / RU / KY).
+- **Backend + PostgreSQL database:** requests, hosts, site texts, photos, admin sessions, login attempts, stats and the audit log are rows in 11 tables (`db/schema.sql`).
 - Requests are saved in the database and sent to **Telegram**; the admin inbox has statuses New / In progress / Done.
 - Local hosts apply through the site; only profiles approved in the admin panel are public.
 - Admin panel (EN / RU / KY): homepage texts and photos per language, destinations, contacts, requests, hosts moderation, stats with goals G1–G6, advanced file editing with backups.
@@ -45,8 +46,11 @@ Without `DATABASE_URL` the public site still works and forms go only to Telegram
 | `stats_daily` | cookie-free counters per day and event (visits, planner, requests, host applications) |
 | `uploads` | photos uploaded in the admin panel (JPEG / PNG / WebP up to 4 MB), served at `/uploads/…` |
 | `audit_log` | who did what in the admin panel |
+| `users` | visitor accounts: e-mail (unique), name, scrypt password hash, e-mail confirmed or not |
+| `user_sessions` | visitor sessions — only a SHA-256 hash of the cookie token, 30 days |
+| `email_codes` | 6-digit codes for e-mail confirmation and password reset — only a hash, 15 minutes, 5 tries |
 
-`requests.host_id` references `hosts.id`; statuses, request kinds and group size are checked by the database (`CHECK`).
+`requests.host_id` references `hosts.id`, `requests.user_id` references `users.id`; statuses, request kinds and group size are checked by the database (`CHECK`).
 
 ## Check that everything works
 
@@ -56,7 +60,8 @@ TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/postgres node test
 
 Creates a temporary database, starts its own server and runs the acceptance checks from the ТЗ
 (27 planner results, login lockout, content save, validation, uploads, requests, hosts, analytics,
-data surviving a restart, rows in the tables, work without a database), then drops the database. Expected: `60 passed, 0 failed`.
+data surviving a restart, rows in the tables, work without a database, visitor sign-up with a real SMTP e-mail to a built-in test mail server,
+confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `87 passed, 0 failed`.
 
 ## Telegram notifications
 
@@ -71,6 +76,22 @@ TELEGRAM_BOT_TOKEN=123:ABC TELEGRAM_CHAT_ID=-1001234567 node server.js
 
 Every trip request, message to a host and host application then arrives in that chat. Requests are always saved in the database and the admin inbox too, so nothing is lost if Telegram is down.
 
+## Visitor accounts and e-mail
+
+Visitors sign up at `#register` (name, e-mail, password of 8+ characters), sign in at `#login`, and see their requests at `#account`.
+When mail is set up, the site e-mails a 6-digit code to confirm the address (valid 15 minutes, 5 tries); `#forgot` resets the password with a code.
+Without mail settings accounts still work, the address is just not confirmed and password reset is off. Admin → Users lists the accounts.
+
+Mail settings (one of the two):
+
+| Variable | Value |
+| --- | --- |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | any SMTP server. **Gmail:** `smtp.gmail.com`, `465`, your Gmail address, an **app password** (Google Account → Security → 2-Step Verification → App passwords) |
+| `RESEND_API_KEY` | key from resend.com (to send to any address you must verify your domain there) |
+| `MAIL_FROM` | optional sender, e.g. `Nomad Horizon <you@gmail.com>` |
+
+`GET /api/health` shows `"mail":"smtp"` when it is on.
+
 ## Settings (environment variables)
 
 | Variable | Default | Meaning |
@@ -83,6 +104,8 @@ Every trip request, message to a host and host application then arrives in that 
 | `TRUST_PROXY` | — | Set `1` behind Caddy/Nginx so client IPs are correct |
 | `DATA_DIR` | `./data` | Backups made by Admin → Advanced (own server only) |
 | `TIME_ZONE` | `Asia/Bishkek` | Day boundaries for stats |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | — | E-mail for visitor accounts (port 465 = TLS, 587 = STARTTLS) |
+| `RESEND_API_KEY` | — | Send e-mail through resend.com instead of SMTP |
 
 ## Before going live
 
@@ -106,6 +129,7 @@ Import this repository at https://vercel.com/new. `vercel.json` serves `public/`
 | `ADMIN_PASSWORD` | password for `/admin/` |
 | `TELEGRAM_BOT_TOKEN` | the token from @BotFather |
 | `TELEGRAM_CHAT_ID` | your chat ID (needed if the bot has a webhook) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | e-mail for visitor accounts, see above |
 
 3. Redeploy. `GET /api/health` shows `"database":"connected"`.
 
@@ -154,6 +178,7 @@ lib/
   app.js             API, validation, auth, routing (shared by both)
   pg.js              PostgreSQL client: wire protocol v3, TLS, SCRAM-SHA-256(-PLUS), transactions
   telegram.js        Telegram delivery
+  mail.js            e-mail (SMTP with TLS/STARTTLS, or Resend) for account codes
 db/schema.sql        tables, keys, checks and indexes
 test.js              acceptance checks against a temporary PostgreSQL database
 vercel.json          static site + rewrites to api/index.js
@@ -184,6 +209,10 @@ plus `places` and `regions` in `catalog.js`. Add the code to `LANGS` in `lib/app
 | POST /api/uploads | Upload a JPEG/PNG/WebP up to 4 MB (stored in the database) | Yes |
 | POST /api/requests | Send a request (trip, place, host, general) | No |
 | GET /api/requests · PATCH /api/requests/{id} | Inbox and status | Yes |
+| POST /api/auth/register, /api/auth/login, /api/auth/logout · GET /api/auth/me | Visitor accounts | No |
+| POST /api/auth/verify, /api/auth/resend · PATCH/DELETE /api/auth/me · POST /api/auth/password · GET /api/auth/requests | Confirm e-mail, profile, my requests | Visitor |
+| POST /api/auth/forgot, /api/auth/reset | Password reset by e-mail | No |
+| GET /api/admin/users · DELETE /api/admin/users/{id} | Visitor accounts in the admin panel | Yes |
 | GET /api/hosts | Approved hosts | No |
 | POST /api/hosts/apply | Host application | No |
 | GET /api/admin/hosts · PATCH/DELETE /api/admin/hosts/{id} | Moderation | Yes |

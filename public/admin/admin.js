@@ -9,7 +9,10 @@
       signInTitle: 'Admin sign in', signInSub: 'Nomad Horizon content, requests and hosts.', password: 'Password', signIn: 'Sign in',
       wrong: 'Wrong password. Attempts left: {n}.', blocked: 'Too many attempts. Login is blocked for {m} min.', netError: 'The server did not answer. Is it running?', noDb: 'The database is not connected yet. Connect PostgreSQL (DATABASE_URL) and reload this page.', filesVercel: 'On Vercel the site files are part of the deployment and cannot be changed from here. Edit them in the GitHub repository; Vercel publishes the new version.',
       openSite: 'Open site', signOut: 'Sign out', uiLang: 'Panel language',
-      tabs: { content: 'Homepage', destinations: 'Destinations', contacts: 'Contacts', requests: 'Requests', hosts: 'Hosts', stats: 'Stats', files: 'Advanced' },
+      tabs: { content: 'Homepage', destinations: 'Destinations', contacts: 'Contacts', requests: 'Requests', hosts: 'Hosts', users: 'Users', stats: 'Stats', files: 'Advanced' },
+      usersTitle: 'Visitor accounts', usersSub: 'People who signed up on the site. Requests sent while signed in are linked to the account.', noUsers: 'No accounts yet.',
+      uc: { user: 'Visitor', email: 'E-mail', joined: 'Signed up', last: 'Last sign-in', reqs: 'Requests' }, uVerified: 'confirmed', uNotVerified: 'not confirmed',
+      mailOn: 'E-mail confirmation: on (codes are sent by e-mail).', mailOff: 'E-mail confirmation: off — set SMTP_HOST, SMTP_USER, SMTP_PASS (or RESEND_API_KEY) to turn it on.', confirmUserDel: 'Delete this account? Its requests stay in the inbox.',
       contentTitle: 'Homepage content', contentSub: 'Edit the hero, the three journey cards and the land section for each language. Changes show after the visitor reloads the page.',
       contentLang: 'Content language', emptyHint: 'Empty fields show the built-in {lang} text (grey placeholder) — visitors never see English instead.',
       meterOwn: 'your own text', meterRest: 'the rest: built-in translation',
@@ -33,7 +36,10 @@
       signInTitle: 'Вход в админку', signInSub: 'Контент, заявки и хосты Nomad Horizon.', password: 'Пароль', signIn: 'Войти',
       wrong: 'Неверный пароль. Осталось попыток: {n}.', blocked: 'Слишком много попыток. Вход заблокирован на {m} мин.', netError: 'Сервер не отвечает. Он запущен?', noDb: 'База данных ещё не подключена. Подключите PostgreSQL (DATABASE_URL) и обновите страницу.', filesVercel: 'На Vercel файлы сайта входят в сборку и отсюда не меняются. Правьте их в репозитории на GitHub — Vercel опубликует новую версию.',
       openSite: 'Открыть сайт', signOut: 'Выйти', uiLang: 'Язык панели',
-      tabs: { content: 'Главная', destinations: 'Места', contacts: 'Контакты', requests: 'Заявки', hosts: 'Хосты', stats: 'Статистика', files: 'Для продвинутых' },
+      tabs: { content: 'Главная', destinations: 'Места', contacts: 'Контакты', requests: 'Заявки', hosts: 'Хосты', users: 'Пользователи', stats: 'Статистика', files: 'Для продвинутых' },
+      usersTitle: 'Аккаунты посетителей', usersSub: 'Люди, которые зарегистрировались на сайте. Заявки, отправленные после входа, привязаны к аккаунту.', noUsers: 'Пока никто не зарегистрировался.',
+      uc: { user: 'Посетитель', email: 'Почта', joined: 'Регистрация', last: 'Последний вход', reqs: 'Заявки' }, uVerified: 'подтверждена', uNotVerified: 'не подтверждена',
+      mailOn: 'Подтверждение почты: включено (коды приходят письмом).', mailOff: 'Подтверждение почты: выключено — задайте SMTP_HOST, SMTP_USER, SMTP_PASS (или RESEND_API_KEY).', confirmUserDel: 'Удалить этот аккаунт? Его заявки останутся во входящих.',
       contentTitle: 'Контент главной', contentSub: 'Редактируйте первый экран, три карточки и раздел о земле для каждого языка. Посетитель увидит изменения после перезагрузки страницы.',
       contentLang: 'Язык контента', emptyHint: 'Пустые поля показывают встроенный текст на языке «{lang}» (серая подсказка) — английский вместо него посетитель не увидит.',
       meterOwn: 'ваш собственный текст', meterRest: 'остальное — встроенный перевод',
@@ -57,7 +63,10 @@
       signInTitle: 'Админкага кирүү', signInSub: 'Nomad Horizon мазмуну, суроолор жана хосттор.', password: 'Сырсөз', signIn: 'Кирүү',
       wrong: 'Сырсөз туура эмес. Калган аракеттер: {n}.', blocked: 'Аракеттер өтө көп. Кирүү {m} мүнөткө бөгөттөлдү.', netError: 'Сервер жооп бербейт. Ал иштеп жатабы?', noDb: 'Маалымат базасы азырынча туташа элек. PostgreSQL (DATABASE_URL) туташтырып, бетти жаңылаңыз.', filesVercel: 'Vercel’де сайттын файлдары жыйынтыкка кирет жана бул жерден өзгөрбөйт. Аларды GitHub репозиторийинде оңдоңуз — Vercel жаңы версияны жарыялайт.',
       openSite: 'Сайтты ачуу', signOut: 'Чыгуу', uiLang: 'Панелдин тили',
-      tabs: { content: 'Башкы бет', destinations: 'Жерлер', contacts: 'Байланыштар', requests: 'Суроолор', hosts: 'Хосттор', stats: 'Статистика', files: 'Кошумча' },
+      tabs: { content: 'Башкы бет', destinations: 'Жерлер', contacts: 'Байланыштар', requests: 'Суроолор', hosts: 'Хосттор', users: 'Колдонуучулар', stats: 'Статистика', files: 'Кошумча' },
+      usersTitle: 'Келүүчүлөрдүн аккаунттары', usersSub: 'Сайтта катталган адамдар. Киргенден кийин жөнөтүлгөн суроолор аккаунтка байланган.', noUsers: 'Азырынча эч ким катталган жок.',
+      uc: { user: 'Келүүчү', email: 'Почта', joined: 'Катталган', last: 'Акыркы кирүү', reqs: 'Суроолор' }, uVerified: 'ырасталган', uNotVerified: 'ырасталган эмес',
+      mailOn: 'Почтаны ырастоо: күйгүзүлгөн (коддор кат менен келет).', mailOff: 'Почтаны ырастоо: өчүк — SMTP_HOST, SMTP_USER, SMTP_PASS (же RESEND_API_KEY) коюңуз.', confirmUserDel: 'Бул аккаунтту өчүрөсүзбү? Анын суроолору кирүүчүлөрдө калат.',
       contentTitle: 'Башкы беттин мазмуну', contentSub: 'Ар бир тил үчүн биринчи экранды, үч карточканы жана «Жер» бөлүмүн оңдоңуз. Келүүчү өзгөрүүлөрдү бетти кайра жүктөгөндөн кийин көрөт.',
       contentLang: 'Мазмундун тили', emptyHint: 'Бош талааларда «{lang}» тилиндеги даяр текст көрсөтүлөт (боз жазуу) — келүүчү анын ордуна англисче текстти көрбөйт.',
       meterOwn: 'өзүңүздүн текст', meterRest: 'калганы — даяр котормо',
@@ -142,7 +151,7 @@
   /* ------------------------------------------------------------ shell */
   function shell() {
     document.documentElement.lang = S.ui;
-    var tabs = ['content', 'destinations', 'contacts', 'requests', 'hosts', 'stats', 'files'];
+    var tabs = ['content', 'destinations', 'contacts', 'requests', 'hosts', 'users', 'stats', 'files'];
     var counts = { requests: S.requests ? S.requests.filter(function (r) { return r.status === 'new'; }).length : 0, hosts: S.hosts ? S.hosts.filter(function (h) { return h.status === 'pending'; }).length : 0 };
     $('#admin').innerHTML = '<header class="topbar"><div class="topbar-inner"><a class="brand" href="/admin/">' + LOGO + 'Nomad Horizon</a><span class="spacer"></span>' +
       uiLangSelect('ui-lang') + '<a href="/" target="_blank" rel="noopener">' + esc(t().openSite) + '</a><button class="btn btn-small btn-light" data-logout type="button">' + esc(t().signOut) + '</button></div>' +
@@ -155,7 +164,7 @@
   function renderTab() {
     var v = $('#view');
     if (!v) return;
-    ({ content: viewContent, destinations: viewDestinations, contacts: viewContacts, requests: viewRequests, hosts: viewHosts, stats: viewStats, files: viewFiles })[S.tab](v);
+    ({ content: viewContent, destinations: viewDestinations, contacts: viewContacts, requests: viewRequests, hosts: viewHosts, users: viewUsers, stats: viewStats, files: viewFiles })[S.tab](v);
   }
 
   /* ----------------------------------------------------- content draft */
@@ -312,6 +321,23 @@
     v.innerHTML = '<h2 class="page">' + esc(t().reqTitle) + '</h2><p class="page-sub">' + esc(t().reqSub) + '</p><div class="toolbar">' + seg + '</div>' +
       (list.length ? '<div class="table-wrap"><table><thead><tr><th>' + esc(t().col.date) + '</th><th>' + esc(t().col.who) + '</th><th>' + esc(t().col.what) + '</th><th>' + esc(t().col.details) + '</th><th>' + esc(t().col.status) + '</th><th>' + esc(t().col.tg) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty">' + esc(t().noRequests) + '</div>');
+  }
+
+  /* ------------------------------------------------------------ users */
+  function viewUsers(v) {
+    if (!S.users) { v.innerHTML = '<p>…</p>'; return; }
+    var loc = S.ui === 'en' ? 'en-GB' : 'ru-RU', uc = t().uc;
+    function when(x) { return x ? esc(new Date(x).toLocaleString(loc)) : '—'; }
+    var rows = S.users.map(function (u) {
+      return '<tr><td><strong>' + esc(u.name) + '</strong><br><span class="muted small">' + esc((u.lang || '').toUpperCase()) + '</span></td>' +
+        '<td><a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a><br><span class="pill ' + (u.emailVerified ? 'sent' : 'off') + '">' + esc(u.emailVerified ? t().uVerified : t().uNotVerified) + '</span></td>' +
+        '<td>' + when(u.createdAt) + '</td><td>' + when(u.lastLoginAt) + '</td><td>' + esc(u.requests) + '</td>' +
+        '<td><button type="button" class="btn btn-small btn-danger" data-user-del="' + esc(u.id) + '">' + esc(t().del) + '</button></td></tr>';
+    }).join('');
+    v.innerHTML = '<h2 class="page">' + esc(t().usersTitle) + ' (' + S.users.length + ')</h2><p class="page-sub">' + esc(t().usersSub) + '</p>' +
+      '<p class="hint">' + esc(S.mailOn ? t().mailOn : t().mailOff) + '</p>' +
+      (S.users.length ? '<div class="table-wrap"><table><thead><tr><th>' + esc(uc.user) + '</th><th>' + esc(uc.email) + '</th><th>' + esc(uc.joined) + '</th><th>' + esc(uc.last) + '</th><th>' + esc(uc.reqs) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<div class="empty">' + esc(t().noUsers) + '</div>');
   }
 
   /* ------------------------------------------------------------ hosts */
@@ -476,6 +502,12 @@
       api('DELETE', '/api/admin/hosts/' + encodeURIComponent(hid)).then(function () { S.hosts = S.hosts.filter(function (h) { return h.id !== hid; }); renderTab(); updateCounts(); });
       return;
     }
+    if (el.hasAttribute('data-user-del')) {
+      if (!window.confirm(t().confirmUserDel)) return;
+      var uid = el.getAttribute('data-user-del');
+      api('DELETE', '/api/admin/users/' + encodeURIComponent(uid)).then(function () { S.users = S.users.filter(function (u) { return u.id !== uid; }); toast(t().saved); renderTab(); });
+      return;
+    }
     if (el.hasAttribute('data-file')) { S.file = el.getAttribute('data-file'); renderTab(); return; }
     if (el.hasAttribute('data-file-save')) {
       if (!window.confirm(fmt(t().confirmSave, { f: S.file }))) return;
@@ -504,11 +536,12 @@
   function refreshFor(tab) {
     if (tab === 'requests') api('GET', '/api/requests').then(function (r) { S.requests = r.requests; if (S.tab === 'requests') renderTab(); updateCounts(); });
     if (tab === 'hosts') api('GET', '/api/admin/hosts').then(function (r) { S.hosts = r.hosts; if (S.tab === 'hosts') renderTab(); updateCounts(); });
+    if (tab === 'users') api('GET', '/api/admin/users').then(function (r) { S.users = r.users; S.mailOn = r.emailConfirmation; if (S.tab === 'users') renderTab(); });
     if (tab === 'stats') api('GET', '/api/stats').then(function (r) { S.stats = r; if (S.tab === 'stats') renderTab(); });
   }
   function loadAll() {
-    Promise.all([api('GET', '/api/content'), api('GET', '/api/requests'), api('GET', '/api/admin/hosts'), api('GET', '/api/stats')]).then(function (r) {
-      S.content = r[0]; S.requests = r[1].requests; S.hosts = r[2].hosts; S.stats = r[3];
+    Promise.all([api('GET', '/api/content'), api('GET', '/api/requests'), api('GET', '/api/admin/hosts'), api('GET', '/api/stats'), api('GET', '/api/admin/users').catch(function () { return { users: [] }; })]).then(function (r) {
+      S.content = r[0]; S.requests = r[1].requests; S.hosts = r[2].hosts; S.stats = r[3]; S.users = r[4].users; S.mailOn = r[4].emailConfirmation;
       buildDraft(); shell();
     }).catch(function (e) { if (e.status !== 401) $('#admin').innerHTML = '<p class="boot">' + esc(t().netError) + '</p>'; });
   }

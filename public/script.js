@@ -17,7 +17,13 @@
     destFilter: 'all',
     hostFilter: { type: '', region: '' },
     menuOpen: false,
-    seenCombos: {}
+    seenCombos: {},
+    user: null,            // signed-in visitor, from /api/auth/me
+    authChecked: false,
+    emailConfirmation: false,
+    myRequests: null,
+    resetEmail: '',
+    flash: null            // one-time message shown on the next account page
   };
 
   /* ------------------------------------------------------------ helpers */
@@ -126,6 +132,7 @@
   var ICONS = {
     passport: '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/>',
     plane: '<path d="M2 13l20-7-7 16-3-7-10-2z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     coin: '<circle cx="12" cy="12" r="9"/><path d="M9 9h4.5a2 2 0 010 4H10.5a2 2 0 000 4H15M12 7v2M12 17v-0"/>',
     signal: '<path d="M4 20v-3M9 20v-7M14 20v-11M19 20V5"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
@@ -170,6 +177,7 @@
       '<div class="field"><label for="' + id + 't">' + esc(extra.host ? u.messageHost : u.note) + '</label><textarea id="' + id + 't" name="note" rows="3" maxlength="800"></textarea></div>' +
       '<div class="hp" aria-hidden="true"><label for="' + id + 'w">Website</label><input id="' + id + 'w" name="website" tabindex="-1" autocomplete="off"></div>' +
       '<p class="form-privacy">' + esc(u.privacy) + '</p>' +
+      (state.user ? '<p class="form-account">' + icon('user') + ' ' + esc(fmt(ui().account.signedInAs, { name: state.user.name })) + '</p>' : '') +
       '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(u.send) + '</button></div>' +
       '<div class="form-status" role="status" aria-live="polite"></div></form>';
   }
@@ -194,6 +202,8 @@
       link('#top', n.home, view === 'home') + link('#destinations', n.destinations, view === 'destinations' || view === 'destination') +
       link('#hosts', n.hosts, view === 'hosts' || view === 'host' || view === 'become-host') + link('#before-you-go', n.before, view === 'before') +
       link('#contact', n.contact, view === 'contact') +
+      (state.user ? '<a class="nav-account" href="#account"' + (view === 'account' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + esc(u.account.account) + '</span></a>'
+        : '<a class="nav-account" href="#login"' + (view === 'login' || view === 'register' || view === 'forgot' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + esc(u.account.signIn) + '</span></a>') +
       '<div class="lang-switch" role="group" aria-label="' + esc(u.langLabel) + '">' + langs + '</div>' +
       '<a class="btn btn-small btn-accent" href="#planner">' + esc(u.cta.plan) + '</a>' +
       '</nav></div></header>';
@@ -473,6 +483,126 @@
     return '<section class="page-head"><div class="container"><h1 class="h1">404</h1><p class="sub"><a href="#top">' + esc(ui().notFound) + '</a></p></div></section>';
   }
 
+  /* --------------------------------------------------------- accounts */
+  function fmt(str, o) { return String(str).replace(/\{(\w+)\}/g, function (m, k) { return o && o[k] != null ? o[k] : m; }); }
+  function authInput(name, label, type, ac, opts) {
+    opts = opts || {};
+    var id = 'a-' + name;
+    return '<div class="field"><label for="' + id + '">' + esc(label) + (opts.optional ? '' : ' <span class="req" aria-hidden="true">*</span>') + '</label>' +
+      '<input id="' + id + '" name="' + name + '" type="' + type + '" autocomplete="' + ac + '" maxlength="' + (opts.max || 254) + '"' +
+      (opts.optional ? '' : ' required aria-required="true"') + (opts.value ? ' value="' + esc(opts.value) + '"' : '') + (opts.extra || '') +
+      (opts.hint ? ' aria-describedby="' + id + '-h"' : '') + '>' + (opts.hint ? '<p class="help" id="' + id + '-h">' + esc(opts.hint) + '</p>' : '') + '</div>';
+  }
+  function authStatus() { return '<div class="form-status" role="status" aria-live="polite"></div>'; }
+  function flashHTML() {
+    if (!state.flash) return '';
+    var f = state.flash; state.flash = null;
+    return '<div class="form-status ' + f.kind + ' flash">' + (f.kind === 'ok' ? icon('check') + ' ' : '') + esc(f.text) + '</div>';
+  }
+  function authPage(kicker, title, sub, inner) {
+    return pageHead(kicker, title, sub) + '<section class="section section-tight"><div class="container"><div class="auth-card side-card">' + flashHTML() + inner + '</div></div></section>';
+  }
+  function registerView() {
+    var a = ui().account;
+    return authPage(a.registerKicker, a.registerTitle, a.registerSub,
+      '<form class="auth-form" data-auth="register" novalidate>' +
+      authInput('name', a.name, 'text', 'name', { max: 80 }) +
+      authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
+      authInput('password', a.password, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
+      '<label class="check consent"><input type="checkbox" name="consent" required><span>' + esc(a.consent) + '</span></label>' +
+      '<div class="hp" aria-hidden="true"><label for="a-website">Website</label><input id="a-website" name="website" tabindex="-1" autocomplete="off"></div>' +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signUp) + '</button></div>' + authStatus() + '</form>' +
+      '<p class="auth-alt">' + esc(a.haveAccount) + ' <a href="#login">' + esc(a.signIn) + '</a></p>');
+  }
+  function loginView() {
+    var a = ui().account;
+    return authPage(a.loginKicker, a.loginTitle, a.loginSub,
+      '<form class="auth-form" data-auth="login" novalidate>' +
+      authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
+      authInput('password', a.password, 'password', 'current-password', { max: 200 }) +
+      '<p class="auth-forgot"><a href="#forgot">' + esc(a.forgot) + '</a></p>' +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signIn) + '</button></div>' + authStatus() + '</form>' +
+      '<p class="auth-alt">' + esc(a.noAccount) + ' <a href="#register">' + esc(a.signUp) + '</a></p>');
+  }
+  function forgotView() {
+    var a = ui().account, inner;
+    if (state.authChecked && !state.emailConfirmation) inner = '<p class="form-status error">' + esc(a.mailOff) + '</p><p class="auth-alt"><a href="#contact">' + esc(ui().nav.contact) + '</a></p>';
+    else if (!state.resetEmail) inner = '<form class="auth-form" data-auth="forgot" novalidate>' +
+      authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.sendCode) + '</button></div>' + authStatus() + '</form>' +
+      '<p class="auth-alt"><a href="#login">' + esc(a.signIn) + '</a></p>';
+    else inner = '<p class="lead-small">' + esc(fmt(a.codeSent, { email: state.resetEmail })) + '</p>' +
+      '<form class="auth-form" data-auth="reset" novalidate>' +
+      authInput('code', a.code, 'text', 'one-time-code', { max: 6, extra: ' inputmode="numeric" pattern="[0-9]{6}"' }) +
+      authInput('password', a.newPassword, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.resetBtn) + '</button>' +
+      '<button class="btn btn-outline" type="button" data-auth-act="other-email">' + esc(a.otherEmail) + '</button></div>' + authStatus() + '</form>';
+    return authPage(a.forgotKicker, a.forgotTitle, a.forgotSub, inner);
+  }
+  function requestTitle(r) {
+    if (r.idea && route(r.idea)) return route(r.idea).title;
+    if (r.place && catalogItem(r.place)) return place(r.place).name;
+    if (r.hostName) return r.hostName;
+    return ui().account.generalRequest;
+  }
+  function niceDate(iso) {
+    var l = TH.langs.filter(function (x) { return x.code === state.lang; })[0];
+    try { return new Date(iso).toLocaleDateString(l ? l.htmlLang : 'en', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return String(iso).slice(0, 10); }
+  }
+  function myRequestsHTML() {
+    var a = ui().account;
+    if (state.myRequests === null) return '<p class="muted">…</p>';
+    if (!state.myRequests.length) return '<p class="muted">' + esc(a.noRequests) + '</p><p><a class="btn btn-small btn-accent" href="#planner">' + esc(a.planTrip) + '</a></p>';
+    return '<ul class="my-requests">' + state.myRequests.map(function (r) {
+      return '<li><div><strong>' + esc(requestTitle(r)) + '</strong><span class="muted small">' + esc(a.sent) + ': ' + esc(niceDate(r.createdAt)) +
+        (r.group ? ' · ' + esc(ui().form.group.replace(/\s*\(.*\)$/, '')) + ': ' + esc(r.group) : '') + '</span></div>' +
+        '<span class="status-badge status-' + esc(r.status) + '">' + esc(a.status[r.status] || r.status) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function accountView() {
+    var a = ui().account, u = state.user;
+    if (!state.authChecked) return pageHead(a.accountKicker, '…', '');
+    if (!u) return loginView();
+    var verify = (!u.emailVerified && state.emailConfirmation) ? '<div class="side-card verify-card"><h2 class="h4">' + icon('mail') + ' ' + esc(a.verifyTitle) + '</h2>' +
+      '<p>' + esc(fmt(a.verifySent, { email: u.email })) + '</p>' +
+      '<form class="auth-form" data-auth="verify" novalidate>' + authInput('code', a.code, 'text', 'one-time-code', { max: 6, extra: ' inputmode="numeric" pattern="[0-9]{6}"' }) +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.verifyBtn) + '</button>' +
+      '<button class="btn btn-outline" type="button" data-auth-act="resend">' + esc(a.resend) + '</button></div>' + authStatus() + '</form></div>' : '';
+    var badge = u.emailVerified ? '<span class="badge badge-ok">' + icon('check') + esc(a.isVerified) + '</span>' : '<span class="badge badge-example">' + esc(a.notVerified) + '</span>';
+    return pageHead(a.accountKicker, fmt(a.hello, { name: u.name }), a.accountSub, '<button class="btn btn-outline btn-small" type="button" data-auth-act="logout">' + esc(a.signOut) + '</button>') +
+      '<section class="section section-tight"><div class="container detail-grid account-grid"><div class="detail-main">' + flashHTML() + verify +
+      '<div class="side-card"><h2 class="h4">' + esc(a.myRequests) + '</h2><div data-my-requests>' + myRequestsHTML() + '</div></div></div>' +
+      '<aside class="detail-side">' +
+      '<div class="side-card"><h2 class="h4">' + esc(a.profile) + '</h2><p class="account-email">' + esc(u.email) + '</p><p class="badges">' + badge + '</p>' +
+      '<p class="muted small">' + esc(a.memberSince) + ' ' + esc(niceDate(u.createdAt)) + '</p>' +
+      '<form class="auth-form" data-auth="profile" novalidate>' + authInput('name', a.name, 'text', 'name', { max: 80, value: u.name }) +
+      '<div class="form-actions"><button class="btn btn-outline btn-small" type="submit">' + esc(a.save) + '</button></div>' + authStatus() + '</form></div>' +
+      '<div class="side-card"><h2 class="h4">' + esc(a.changePassword) + '</h2><form class="auth-form" data-auth="password" novalidate>' +
+      authInput('currentPassword', a.currentPassword, 'password', 'current-password', { max: 200 }) +
+      authInput('newPassword', a.newPassword, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
+      '<div class="form-actions"><button class="btn btn-outline btn-small" type="submit">' + esc(a.changePassword) + '</button></div>' + authStatus() + '</form></div>' +
+      '<details class="side-card danger-card"><summary class="h4">' + esc(a.deleteTitle) + '</summary><p class="muted small">' + esc(a.deleteText) + '</p>' +
+      '<form class="auth-form" data-auth="delete" novalidate>' + authInput('deletePassword', a.deleteConfirm, 'password', 'current-password', { max: 200 }) +
+      '<div class="form-actions"><button class="btn btn-danger btn-small" type="submit">' + esc(a.deleteBtn) + '</button></div>' + authStatus() + '</form></details>' +
+      '</aside></div></section>';
+  }
+  var loadingMine = false;
+  function loadMyRequests() {
+    if (!state.user || state.myRequests !== null || loadingMine) return;
+    loadingMine = true;
+    fetchJSON(API + '/auth/requests', { credentials: 'same-origin' }, 8000).then(function (d) {
+      state.myRequests = d.requests || [];
+    }).catch(function () { state.myRequests = []; }).then(function () {
+      loadingMine = false;
+      var slot = document.querySelector('[data-my-requests]'); if (slot) slot.innerHTML = myRequestsHTML();
+    });
+  }
+  function loadUser() {
+    return fetchJSON(API + '/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }, 5000).then(function (d) {
+      state.user = d.user || null; state.emailConfirmation = !!d.emailConfirmation;
+    }).catch(function () { state.user = null; }).then(function () { state.authChecked = true; });
+  }
+
   /* ----------------------------------------------------------- router */
   var HOME_ANCHORS = ['top', 'feeling', 'journeys', 'land', 'how', 'why', 'locals', 'planner', 'seasons', 'faq', 'main', ''];
   function parseRoute() {
@@ -488,12 +618,17 @@
     if (h === 'before-you-go') return { view: 'before' };
     if (h === 'contact') return { view: 'contact' };
     if (h === 'credits') return { view: 'credits' };
+    if (h === 'login') return { view: 'login' };
+    if (h === 'register') return { view: 'register' };
+    if (h === 'forgot') return { view: 'forgot' };
+    if (h === 'account') return { view: 'account' };
     return { view: 'notfound' };
   }
   var current = null;
   function render(opts) {
     opts = opts || {};
     var r = parseRoute(), body;
+    if (state.user && (r.view === 'login' || r.view === 'register')) { location.replace('#account'); return; }
     switch (r.view) {
       case 'home': body = homeView(); break;
       case 'destinations': body = destinationsView(); break;
@@ -506,6 +641,10 @@
       case 'before': body = beforeView(); break;
       case 'contact': body = contactView(); break;
       case 'credits': body = creditsView(); break;
+      case 'login': body = loginView(); break;
+      case 'register': body = registerView(); break;
+      case 'forgot': body = forgotView(); break;
+      case 'account': body = accountView(); break;
       default: body = notFound();
     }
     var sameView = current && current.view === r.view && current.id === r.id;
@@ -524,6 +663,7 @@
       var hd = app.querySelector('main h1');
       if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); }
     }
+    if (r.view === 'account') loadMyRequests();
     setupParallax(r.view === 'home');
     setupPlannerSeen();
   }
@@ -535,6 +675,10 @@
     if (r.view === 'idea' && route(r.id)) { title = route(r.id).title + ' — Nomad Horizon'; desc = route(r.id).text; }
     if (r.view === 'hosts') title = u.hosts.title + ' — Nomad Horizon';
     if (r.view === 'before') title = u.before.title + ' — Nomad Horizon';
+    if (r.view === 'login') title = u.account.signIn + ' — Nomad Horizon';
+    if (r.view === 'register') title = u.account.signUp + ' — Nomad Horizon';
+    if (r.view === 'forgot') title = u.account.forgotTitle + ' — Nomad Horizon';
+    if (r.view === 'account') title = u.account.account + ' — Nomad Horizon';
     document.title = title;
     var m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', desc);
     var og = document.querySelector('meta[property="og:title"]'); if (og) og.setAttribute('content', title);
@@ -542,6 +686,13 @@
 
   /* ------------------------------------------------------- hydration */
   function hydrate(rootEl) {
+    if (state.user) {
+      rootEl.querySelectorAll('.request-form').forEach(function (f) {
+        var n = f.querySelector('[name="name"]'), c = f.querySelector('[name="contact"]');
+        if (n && !n.value) n.value = state.user.name;
+        if (c && !c.value) c.value = state.user.email;
+      });
+    }
     rootEl.querySelectorAll('img[data-fallback]').forEach(function (img) {
       function drop() {
         var m = img.parentNode;
@@ -654,6 +805,9 @@
     if (df) { state.destFilter = df.getAttribute('data-dest-filter'); render({ keepScroll: true }); return; }
 
     if (t.closest('[data-contact]')) track('contact_click');
+
+    var act = t.closest('[data-auth-act]');
+    if (act) authAction(act);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -683,6 +837,7 @@
     var form = e.target;
     if (form.classList.contains('request-form')) { e.preventDefault(); submitRequest(form); }
     if (form.classList.contains('host-form')) { e.preventDefault(); submitHost(form); }
+    if (form.classList.contains('auth-form')) { e.preventDefault(); submitAuth(form); }
   });
 
   function statusMsg(form, kind, html) {
@@ -712,6 +867,7 @@
       form.querySelectorAll('input, textarea, button').forEach(function (el) { el.disabled = true; });
       btn.textContent = u.send;
       statusMsg(form, 'ok', icon('check') + ' ' + esc(u.success));
+      state.myRequests = null;
     }).catch(function (err) {
       btn.disabled = false; btn.textContent = u.send;
       if (err && err.status === 400 && err.body && err.body.fields && err.body.fields.length) {
@@ -755,6 +911,106 @@
     });
   }
 
+  /* ------------------------------------------------- account forms */
+  var EMAIL_OK = /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+\.[A-Za-z]{2,}$/;
+  function authError(form, err) {
+    var a = ui().account, b = (err && err.body) || {}, code = b.error, msg;
+    if (b.fields && b.fields.length) markInvalid(form, b.fields.map(function (f) { return f === 'password' && form.querySelector('[name="deletePassword"]') ? 'deletePassword' : f; }));
+    if (!err || !err.status) msg = a.network;
+    else if (code === 'invalid') msg = a.invalid;
+    else if (code === 'email_taken') msg = a.emailTaken;
+    else if (code === 'wrong_credentials') msg = a.wrongCredentials + (b.attemptsLeft ? ' ' + fmt(a.attemptsLeft, { n: b.attemptsLeft }) : '');
+    else if (code === 'blocked') msg = fmt(a.blocked, { m: Math.max(1, Math.ceil((b.retryAfterSeconds || 60) / 60)) });
+    else if (code === 'wrong_code') { msg = fmt(a.wrongCode, { n: b.attemptsLeft }); markInvalid(form, ['code']); }
+    else if (code === 'code_expired') { msg = a.codeExpired; markInvalid(form, ['code']); }
+    else if (code === 'wrong_password') { msg = a.wrongPassword; if (!(b.fields && b.fields.length)) markInvalid(form, [form.querySelector('[name="deletePassword"]') ? 'deletePassword' : 'currentPassword']); }
+    else if (code === 'wait') msg = a.wait;
+    else if (code === 'too_many') msg = a.tooMany;
+    else if (code === 'mail_not_configured') msg = a.mailOff;
+    else if (code === 'mail_failed') msg = a.mailFailed;
+    else if (code === 'sign_in_required') { state.user = null; render(); return; }
+    else if (err.status === 503) msg = a.unavailable;
+    else msg = a.network;
+    statusMsg(form, 'error', esc(msg));
+  }
+  function submitAuth(form) {
+    var a = ui().account, kind = form.getAttribute('data-auth');
+    function val(n) { var el = form.querySelector('[name="' + n + '"]'); return el ? (el.type === 'password' ? el.value : el.value.trim()) : ''; }
+    var req = { method: 'POST' }, bad = [], busy = a.sending;
+    if (kind === 'register') {
+      req.url = '/auth/register'; busy = a.creating;
+      req.data = { name: val('name'), email: val('email'), password: val('password'), consent: form.querySelector('[name="consent"]').checked, website: val('website'), lang: state.lang };
+      if (!req.data.name) bad.push('name'); if (!EMAIL_OK.test(req.data.email)) bad.push('email');
+      if (req.data.password.length < 8) bad.push('password'); if (!req.data.consent) bad.push('consent');
+    } else if (kind === 'login') {
+      req.url = '/auth/login'; busy = a.signingIn; req.data = { email: val('email'), password: val('password') };
+      if (!req.data.email) bad.push('email'); if (!req.data.password) bad.push('password');
+    } else if (kind === 'verify') {
+      req.url = '/auth/verify'; req.data = { code: val('code').replace(/\s+/g, '') };
+      if (!/^\d{6}$/.test(req.data.code)) bad.push('code');
+    } else if (kind === 'forgot') {
+      req.url = '/auth/forgot'; req.data = { email: val('email') };
+      if (!EMAIL_OK.test(req.data.email)) bad.push('email');
+    } else if (kind === 'reset') {
+      req.url = '/auth/reset'; req.data = { email: state.resetEmail, code: val('code').replace(/\s+/g, ''), password: val('password') };
+      if (!/^\d{6}$/.test(req.data.code)) bad.push('code'); if (req.data.password.length < 8) bad.push('password');
+    } else if (kind === 'profile') {
+      req.url = '/auth/me'; req.method = 'PATCH'; busy = a.saving; req.data = { name: val('name'), lang: state.lang };
+      if (!req.data.name) bad.push('name');
+    } else if (kind === 'password') {
+      req.url = '/auth/password'; busy = a.saving; req.data = { currentPassword: val('currentPassword'), newPassword: val('newPassword') };
+      if (!req.data.currentPassword) bad.push('currentPassword'); if (req.data.newPassword.length < 8) bad.push('newPassword');
+    } else if (kind === 'delete') {
+      req.url = '/auth/me'; req.method = 'DELETE'; req.data = { password: val('deletePassword') };
+      if (!req.data.password) bad.push('deletePassword');
+    } else return;
+    if (bad.length) { markInvalid(form, bad); statusMsg(form, 'error', esc(a.invalid)); return; }
+    markInvalid(form, []);
+    var btn = form.querySelector('button[type="submit"]'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = busy;
+    fetchJSON(API + req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req.data) }, 15000).then(function (d) {
+      btn.disabled = false; btn.textContent = label;
+      if (kind === 'register' || kind === 'login' || kind === 'reset') {
+        state.user = d.user || null; state.myRequests = null; state.resetEmail = '';
+        if (kind === 'register' && d.mail === 'failed') state.flash = { kind: 'error', text: a.mailFailed };
+        if (kind === 'reset') state.flash = { kind: 'ok', text: a.resetDone };
+        if (location.hash === '#account') render(); else location.hash = 'account';
+      } else if (kind === 'verify') {
+        state.user = d.user; state.flash = { kind: 'ok', text: a.verified }; render({ keepScroll: true });
+      } else if (kind === 'forgot') {
+        state.resetEmail = req.data.email; render({ keepScroll: true });
+        var c = document.querySelector('[name="code"]'); if (c) c.focus();
+      } else if (kind === 'profile') {
+        state.user = d.user; statusMsg(form, 'ok', icon('check') + ' ' + esc(a.saved));
+        var h1 = document.querySelector('main h1'); if (h1) h1.textContent = fmt(a.hello, { name: d.user.name });
+      } else if (kind === 'password') {
+        form.reset(); statusMsg(form, 'ok', icon('check') + ' ' + esc(a.changed));
+      } else if (kind === 'delete') {
+        state.user = null; state.myRequests = null; state.flash = { kind: 'ok', text: a.deleted }; location.hash = 'login';
+      }
+    }).catch(function (err) {
+      btn.disabled = false; btn.textContent = label;
+      authError(form, err);
+    });
+  }
+  function authAction(el) {
+    var a = ui().account, act = el.getAttribute('data-auth-act');
+    if (act === 'other-email') { state.resetEmail = ''; render({ keepScroll: true }); return; }
+    if (act === 'logout') {
+      el.disabled = true;
+      fetch(API + '/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () {
+        state.user = null; state.myRequests = null; location.hash = 'top';
+      });
+      return;
+    }
+    if (act === 'resend') {
+      var form = el.closest('form'); el.disabled = true;
+      fetchJSON(API + '/auth/resend', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 15000).then(function () {
+        statusMsg(form, 'ok', icon('check') + ' ' + esc(a.resent));
+      }).catch(function (err) { authError(form, err); }).then(function () { setTimeout(function () { el.disabled = false; }, 30000); });
+    }
+  }
+
   /* ------------------------------------------------------------- start */
   function detectLang() {
     var q = null;
@@ -771,6 +1027,7 @@
     state.lang = detectLang();
     render({ initial: true });
     window.addEventListener('hashchange', function () { state.menuOpen = false; render(); });
+    loadUser().then(function () { render({ keepScroll: true, initial: true }); });
     if (!session('th-visit')) { session('th-visit', '1'); track('visit'); }
 
     fetchJSON(API + '/content', { headers: { Accept: 'application/json' } }, 4000).then(function (data) {

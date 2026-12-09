@@ -14,6 +14,11 @@ info:
     **Authentication.** `POST /api/login` sets the `th_admin` cookie (HttpOnly, SameSite=Strict, 12 h).
     Routes with the lock icon need this cookie.
 
+    **Visitor accounts.** Travellers can sign up with an e-mail and password (`POST /api/auth/register`). The site sends a 6-digit
+    confirmation code by e-mail (SMTP or Resend; without mail settings the address is accepted without confirmation).
+    The visitor session is the `th_user` cookie (HttpOnly, SameSite=Lax, 30 days). Requests sent while signed in appear in
+    `GET /api/auth/requests`.
+
     **Request rules.** For every non-GET call to `/api/…` the `Origin` header (if present) must match the site host,
     otherwise `403 bad_origin`. The body must be `application/json` (except `/api/track`,
     `/api/uploads`, `/api/logout`), otherwise `415 json_required`.
@@ -23,32 +28,34 @@ info:
     name: Aliiaskarov Muzar
     url: https://github.com/MuzarA/travel-horizon
 servers:
-  - url: https://travel-horizon-tawny.vercel.app
-    description: Production (Vercel)
-  - url: http://127.0.0.1:4173
-    description: Local (node server.js)
+- url: https://travel-horizon-tawny.vercel.app
+  description: Production (Vercel)
+- url: http://127.0.0.1:4173
+  description: Local (node server.js)
 tags:
-  - name: system
-    description: Service status
-  - name: content
-    description: Texts, images and contacts shown on the site
-  - name: auth
-    description: Admin login and session
-  - name: requests
-    description: Trip requests from tourists
-  - name: hosts
-    description: P2P local hosts (guides, yurt families, drivers, craftspeople)
-  - name: analytics
-    description: Anonymous event tracking and goal statistics
-  - name: uploads
-    description: Images stored in the database
-  - name: files
-    description: Editing site files (local server only, not available on Vercel)
-
+- name: system
+  description: Service status
+- name: content
+  description: Texts, images and contacts shown on the site
+- name: auth
+  description: Admin login and session
+- name: account
+  description: 'Visitor accounts: sign up by e-mail, confirmation code, sign in, password reset, my requests'
+- name: requests
+  description: Trip requests from tourists
+- name: hosts
+  description: P2P local hosts (guides, yurt families, drivers, craftspeople)
+- name: analytics
+  description: Anonymous event tracking and goal statistics
+- name: uploads
+  description: Images stored in the database
+- name: files
+  description: Editing site files (local server only, not available on Vercel)
 paths:
   /api/health:
     get:
-      tags: [system]
+      tags:
+      - system
       summary: Check service health
       operationId: getHealth
       responses:
@@ -56,11 +63,12 @@ paths:
           description: Service is running
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Health' }
-
+              schema:
+                $ref: '#/components/schemas/Health'
   /api/content:
     get:
-      tags: [content]
+      tags:
+      - content
       summary: Get site content
       description: Returns all editable texts and images for all languages. Without a database returns built-in defaults.
       operationId: getContent
@@ -69,18 +77,22 @@ paths:
           description: Site content
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SiteContent' }
+              schema:
+                $ref: '#/components/schemas/SiteContent'
     put:
-      tags: [content]
+      tags:
+      - content
       summary: Update site content for one language
       description: For `en` the fields `hero.titleLine`, `hero.titleEmphasis`, `journeys[].title` and `land.titleLine` are required. For `ky`/`ru` only locale texts are stored.
       operationId: updateContent
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ContentUpdate' }
+            schema:
+              $ref: '#/components/schemas/ContentUpdate'
       responses:
         '200':
           description: Saved
@@ -89,32 +101,45 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  updatedAt: { type: string, format: date-time }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '503': { $ref: '#/components/responses/NoDatabase' }
-
+                  ok:
+                    type: boolean
+                    example: true
+                  updatedAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/contacts:
     put:
-      tags: [content]
+      tags:
+      - content
       summary: Update company contacts
       operationId: updateContacts
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Contacts' }
+            schema:
+              $ref: '#/components/schemas/Contacts'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '503': { $ref: '#/components/responses/NoDatabase' }
-
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/login:
     post:
-      tags: [auth]
+      tags:
+      - auth
       summary: Log in to the admin panel
       description: After 5 failed attempts from one IP, login is blocked for 15 minutes.
       operationId: login
@@ -124,22 +149,33 @@ paths:
           application/json:
             schema:
               type: object
-              required: [password]
+              required:
+              - password
               properties:
-                password: { type: string, minLength: 1, maxLength: 200, example: 'your-admin-password' }
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  example: your-admin-password
       responses:
         '200':
           description: Logged in. Sets the `th_admin` cookie.
           headers:
             Set-Cookie:
-              schema: { type: string, example: 'th_admin=3f9a…; HttpOnly; SameSite=Strict; Path=/; Secure' }
+              schema:
+                type: string
+                example: th_admin=3f9a…; HttpOnly; SameSite=Strict; Path=/; Secure
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  expiresInSeconds: { type: integer, example: 43200 }
+                  ok:
+                    type: boolean
+                    example: true
+                  expiresInSeconds:
+                    type: integer
+                    example: 43200
         '401':
           description: Wrong password
           content:
@@ -147,8 +183,12 @@ paths:
               schema:
                 type: object
                 properties:
-                  error: { type: string, example: wrong_password }
-                  attemptsLeft: { type: integer, example: 3 }
+                  error:
+                    type: string
+                    example: wrong_password
+                  attemptsLeft:
+                    type: integer
+                    example: 3
         '429':
           description: Too many failed attempts
           content:
@@ -156,21 +196,27 @@ paths:
               schema:
                 type: object
                 properties:
-                  error: { type: string, example: blocked }
-                  retryAfterSeconds: { type: integer, example: 900 }
-        '503': { $ref: '#/components/responses/NoDatabase' }
-
+                  error:
+                    type: string
+                    example: blocked
+                  retryAfterSeconds:
+                    type: integer
+                    example: 900
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/logout:
     post:
-      tags: [auth]
+      tags:
+      - auth
       summary: Log out
       operationId: logout
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
+        '200':
+          $ref: '#/components/responses/Ok'
   /api/session:
     get:
-      tags: [auth]
+      tags:
+      - auth
       summary: Check current session
       operationId: getSession
       responses:
@@ -181,44 +227,569 @@ paths:
               schema:
                 type: object
                 properties:
-                  authenticated: { type: boolean, example: false }
-                  database: { type: boolean, example: true }
-
-  /api/requests:
+                  authenticated:
+                    type: boolean
+                    example: false
+                  database:
+                    type: boolean
+                    example: true
+  /api/auth/register:
     post:
-      tags: [requests]
-      summary: Send a trip request
-      description: |
-        Public form. Saved to the database and sent to Telegram.
-        Limit: 5 requests per IP per 10 minutes. The `website` field is a honeypot for bots and must stay empty.
-        * `kind=trip` needs `idea`
-        * `kind=place` needs `place`
-        * `kind=host` needs `hostId` of an approved host
-      operationId: createRequest
+      tags:
+      - account
+      summary: Sign up with e-mail and password
+      operationId: register
+      description: Creates the account and signs the visitor in. When mail is configured, a 6-digit code is e-mailed (valid 15 minutes, 5 tries) and `emailVerified` stays false until `POST /api/auth/verify`.
+        E-mail is case-insensitive. 10 sign-ups per hour per IP.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NewRequest' }
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                  example: Aida
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 200
+                  example: my-secret-pass
+                consent:
+                  type: boolean
+                  enum:
+                  - true
+                lang:
+                  $ref: '#/components/schemas/Lang'
+              required:
+              - name
+              - email
+              - password
+              - consent
       responses:
         '201':
-          description: Request accepted
+          description: Account created, visitor signed in
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  id: { type: string, example: 'r-m3k9x2-7fa1' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '429': { $ref: '#/components/responses/TooMany' }
-        '502': { $ref: '#/components/responses/DeliveryFailed' }
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+                  verificationRequired:
+                    type: boolean
+                  mail:
+                    type: string
+                    enum:
+                    - sent
+                    - failed
+                    - 'off'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '409':
+          description: An account with this e-mail exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: email_taken
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
+  /api/auth/verify:
+    post:
+      tags:
+      - account
+      summary: Confirm the e-mail with the code
+      operationId: verifyEmail
+      security:
+      - userCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  example: '482913'
+              required:
+              - code
+      responses:
+        '200':
+          description: E-mail confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/CodeError'
+        '401':
+          $ref: '#/components/responses/SignInRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
+  /api/auth/resend:
+    post:
+      tags:
+      - account
+      summary: Send a new confirmation code
+      operationId: resendCode
+      security:
+      - userCookie: []
+      description: At most once a minute.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+      responses:
+        '200':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '400':
+          description: Already confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: already_verified
+        '401':
+          $ref: '#/components/responses/SignInRequired'
+        '429':
+          description: Asked less than a minute ago
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: wait
+                  retryAfterSeconds:
+                    type: integer
+                    example: 60
+        '502':
+          description: The mail server did not accept the e-mail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_failed
+        '503':
+          description: Mail is not configured or no database
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_not_configured
+  /api/auth/login:
+    post:
+      tags:
+      - account
+      summary: Sign in
+      operationId: userLogin
+      description: 5 wrong passwords from one IP block visitor sign-in for 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
+                password:
+                  type: string
+                  maxLength: 200
+                  example: my-secret-pass
+              required:
+              - email
+              - password
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Wrong e-mail or password
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: wrong_credentials
+                  attemptsLeft:
+                    type: integer
+                    example: 4
+        '429':
+          description: Too many failed attempts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: blocked
+                  retryAfterSeconds:
+                    type: integer
+                    example: 900
+        '503':
+          $ref: '#/components/responses/NoDatabase'
+  /api/auth/logout:
+    post:
+      tags:
+      - account
+      summary: Sign out
+      operationId: userLogout
+      responses:
+        '200':
+          description: Signed out, cookie cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+  /api/auth/me:
     get:
-      tags: [requests]
-      summary: List requests
-      description: Returns the 500 newest requests.
-      operationId: listRequests
-      security: [ { adminCookie: [] } ]
+      tags:
+      - account
+      summary: Current visitor
+      operationId: me
+      description: 'Works without a session: `user` is then null. `emailConfirmation` says whether codes are sent by e-mail.'
+      responses:
+        '200':
+          description: Session state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    allOf:
+                    - $ref: '#/components/schemas/User'
+                    nullable: true
+                  emailConfirmation:
+                    type: boolean
+                  database:
+                    type: boolean
+    patch:
+      tags:
+      - account
+      summary: Update name or language
+      operationId: updateMe
+      security:
+      - userCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                lang:
+                  $ref: '#/components/schemas/Lang'
+            example:
+              name: Aida K.
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/SignInRequired'
+    delete:
+      tags:
+      - account
+      summary: Delete my account
+      operationId: deleteMe
+      security:
+      - userCookie: []
+      description: Needs the password. Sessions and codes are deleted; requests stay with the team, unlinked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+              - password
+      responses:
+        '200':
+          description: Deleted, cookie cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '401':
+          description: Wrong password or no session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: wrong_password
+  /api/auth/password:
+    post:
+      tags:
+      - account
+      summary: Change password
+      operationId: changePassword
+      security:
+      - userCookie: []
+      description: Closes the visitor's other sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 200
+                  example: my-secret-pass
+              required:
+              - currentPassword
+              - newPassword
+      responses:
+        '200':
+          description: Changed; a fresh session cookie is set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          description: Wrong current password
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: wrong_password
+  /api/auth/forgot:
+    post:
+      tags:
+      - account
+      summary: Send a password-reset code
+      operationId: forgotPassword
+      description: Answers 200 whether or not the address has an account. 5 per hour per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
+              required:
+              - email
+      responses:
+        '200':
+          description: If the account exists, a code was e-mailed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '502':
+          description: The mail server did not accept the e-mail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_failed
+        '503':
+          description: Mail is not configured
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_not_configured
+  /api/auth/reset:
+    post:
+      tags:
+      - account
+      summary: Set a new password with the reset code
+      operationId: resetPassword
+      description: Also confirms the e-mail, closes all old sessions and signs in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  example: '482913'
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 200
+                  example: my-secret-pass
+              required:
+              - email
+              - code
+              - password
+      responses:
+        '200':
+          description: Password changed, signed in
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/CodeError'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
+  /api/auth/requests:
+    get:
+      tags:
+      - account
+      summary: My requests
+      operationId: myRequests
+      security:
+      - userCookie: []
+      description: Requests sent while signed in (100 newest), with their status.
       responses:
         '200':
           description: Requests
@@ -229,27 +800,142 @@ paths:
                 properties:
                   requests:
                     type: array
-                    items: { $ref: '#/components/schemas/TripRequest' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '503': { $ref: '#/components/responses/NoDatabase' }
+                    items:
+                      $ref: '#/components/schemas/TripRequest'
+        '401':
+          $ref: '#/components/responses/SignInRequired'
+  /api/admin/users:
+    get:
+      tags:
+      - account
+      summary: List visitor accounts (admin)
+      operationId: adminUsers
+      security:
+      - adminCookie: []
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUser'
+                  emailConfirmation:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+  /api/admin/users/{userId}:
+    delete:
+      tags:
+      - account
+      summary: Delete a visitor account (admin)
+      operationId: adminDeleteUser
+      security:
+      - adminCookie: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/requests:
+    post:
+      tags:
+      - requests
+      summary: Send a trip request
+      description: |-
+        Public form. Saved to the database and sent to Telegram.
+        Limit: 5 requests per IP per 10 minutes. The `website` field is a honeypot for bots and must stay empty.
+        * `kind=trip` needs `idea`
+        * `kind=place` needs `place`
+        * `kind=host` needs `hostId` of an approved host
 
+
+        If the visitor is signed in (`th_user` cookie), the request is linked to the account and shows up in `GET /api/auth/requests`.
+      operationId: createRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewRequest'
+      responses:
+        '201':
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  id:
+                    type: string
+                    example: r-m3k9x2-7fa1
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '502':
+          $ref: '#/components/responses/DeliveryFailed'
+    get:
+      tags:
+      - requests
+      summary: List requests
+      description: Returns the 500 newest requests.
+      operationId: listRequests
+      security:
+      - adminCookie: []
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TripRequest'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/requests/{requestId}:
     patch:
-      tags: [requests]
+      tags:
+      - requests
       summary: Change request status
       operationId: updateRequestStatus
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [status]
+              required:
+              - status
               properties:
-                status: { $ref: '#/components/schemas/RequestStatus' }
+                status:
+                  $ref: '#/components/schemas/RequestStatus'
       responses:
         '200':
           description: Updated
@@ -258,15 +944,21 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  request: { $ref: '#/components/schemas/TripRequest' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                  ok:
+                    type: boolean
+                    example: true
+                  request:
+                    $ref: '#/components/schemas/TripRequest'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/hosts:
     get:
-      tags: [hosts]
+      tags:
+      - hosts
       summary: List approved hosts
       description: Public list. Email is never shown; Telegram/WhatsApp only if the host allowed it.
       operationId: listHosts
@@ -280,11 +972,12 @@ paths:
                 properties:
                   hosts:
                     type: array
-                    items: { $ref: '#/components/schemas/PublicHost' }
-
+                    items:
+                      $ref: '#/components/schemas/PublicHost'
   /api/hosts/apply:
     post:
-      tags: [hosts]
+      tags:
+      - hosts
       summary: Apply to become a host
       description: The application gets status `pending` until an admin approves it. Limit 3 per IP per hour.
       operationId: applyHost
@@ -292,19 +985,25 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/HostApplication' }
+            schema:
+              $ref: '#/components/schemas/HostApplication'
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '429': { $ref: '#/components/responses/TooMany' }
-        '502': { $ref: '#/components/responses/DeliveryFailed' }
-
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '502':
+          $ref: '#/components/responses/DeliveryFailed'
   /api/admin/hosts:
     get:
-      tags: [hosts]
+      tags:
+      - hosts
       summary: List all hosts (any status)
       operationId: listAllHosts
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       responses:
         '200':
           description: All hosts with full contacts
@@ -315,24 +1014,29 @@ paths:
                 properties:
                   hosts:
                     type: array
-                    items: { $ref: '#/components/schemas/Host' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '503': { $ref: '#/components/responses/NoDatabase' }
-
+                    items:
+                      $ref: '#/components/schemas/Host'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/admin/hosts/{hostId}:
     patch:
-      tags: [hosts]
+      tags:
+      - hosts
       summary: Update or approve a host
       description: Partial update. Same rules as the application form, plus `status`.
       operationId: updateHost
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/HostId'
+      - $ref: '#/components/parameters/HostId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/HostUpdate' }
+            schema:
+              $ref: '#/components/schemas/HostUpdate'
       responses:
         '200':
           description: Updated
@@ -341,26 +1045,37 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  host: { $ref: '#/components/schemas/Host' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  ok:
+                    type: boolean
+                    example: true
+                  host:
+                    $ref: '#/components/schemas/Host'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
     delete:
-      tags: [hosts]
+      tags:
+      - hosts
       summary: Delete a host
       operationId: deleteHost
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/HostId'
+      - $ref: '#/components/parameters/HostId'
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/track:
     post:
-      tags: [analytics]
+      tags:
+      - analytics
       summary: Record an anonymous event
       description: No cookies, no personal data. Unknown events and invalid JSON are ignored. Limit 300 per IP per hour.
       operationId: trackEvent
@@ -370,48 +1085,65 @@ paths:
           application/json:
             schema:
               type: object
-              required: [event]
+              required:
+              - event
               properties:
                 event:
                   type: string
-                  enum: [visit, planner_seen, planner_result, request_open, contact_click]
+                  enum:
+                  - visit
+                  - planner_seen
+                  - planner_result
+                  - request_open
+                  - contact_click
                   example: visit
       responses:
         '204':
           description: Always returned, no body
-
   /api/stats:
     get:
-      tags: [analytics]
+      tags:
+      - analytics
       summary: Get statistics and goal progress
       description: Last 30 days of events and progress toward the goals from the business plan (G1, G2, G5, G6).
       operationId: getStats
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       responses:
         '200':
           description: Statistics
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Stats' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '503': { $ref: '#/components/responses/NoDatabase' }
-
+              schema:
+                $ref: '#/components/schemas/Stats'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/uploads:
     post:
-      tags: [uploads]
+      tags:
+      - uploads
       summary: Upload an image
       description: Raw binary body, max 4 MB. The type is checked by file signature (magic bytes).
       operationId: uploadImage
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       requestBody:
         required: true
         content:
           image/jpeg:
-            schema: { type: string, format: binary }
+            schema:
+              type: string
+              format: binary
           image/png:
-            schema: { type: string, format: binary }
+            schema:
+              type: string
+              format: binary
           image/webp:
-            schema: { type: string, format: binary }
+            schema:
+              type: string
+              format: binary
       responses:
         '201':
           description: Uploaded
@@ -420,44 +1152,66 @@ paths:
               schema:
                 type: object
                 properties:
-                  url: { type: string, example: '/uploads/65a1f0c2b9e4d7a3c8f1e2d4.jpg' }
-                  size: { type: integer, example: 482113 }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '413': { $ref: '#/components/responses/TooLarge' }
+                  url:
+                    type: string
+                    example: /uploads/65a1f0c2b9e4d7a3c8f1e2d4.jpg
+                  size:
+                    type: integer
+                    example: 482113
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '413':
+          $ref: '#/components/responses/TooLarge'
         '415':
           description: Not a JPEG/PNG/WebP image
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { error: not_an_image }
-
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: not_an_image
   /uploads/{fileName}:
     get:
-      tags: [uploads]
+      tags:
+      - uploads
       summary: Get an uploaded image
       operationId: getUpload
       parameters:
-        - name: fileName
-          in: path
-          required: true
-          description: 24 hex characters and an extension
-          schema: { type: string, pattern: '^[a-f0-9]{24}\.(jpg|png|webp)$', example: '65a1f0c2b9e4d7a3c8f1e2d4.jpg' }
+      - name: fileName
+        in: path
+        required: true
+        description: 24 hex characters and an extension
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{24}\.(jpg|png|webp)$
+          example: 65a1f0c2b9e4d7a3c8f1e2d4.jpg
       responses:
         '200':
           description: Image (cached for one year)
           content:
-            image/jpeg: { schema: { type: string, format: binary } }
-            image/png: { schema: { type: string, format: binary } }
-            image/webp: { schema: { type: string, format: binary } }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/files:
     get:
-      tags: [files]
+      tags:
+      - files
       summary: List editable site files
       description: Local server only. On Vercel returns `501 not_available_on_vercel`.
       operationId: listFiles
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       responses:
         '200':
           description: Files
@@ -471,21 +1225,31 @@ paths:
                     items:
                       type: object
                       properties:
-                        name: { $ref: '#/components/schemas/EditableFile' }
-                        size: { type: integer, example: 18234 }
-                        updatedAt: { type: string, format: date-time }
-                        backups: { type: integer, example: 2 }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '501': { $ref: '#/components/responses/NotOnVercel' }
-
+                        name:
+                          $ref: '#/components/schemas/EditableFile'
+                        size:
+                          type: integer
+                          example: 18234
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        backups:
+                          type: integer
+                          example: 2
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '501':
+          $ref: '#/components/responses/NotOnVercel'
   /api/files/{fileName}:
     get:
-      tags: [files]
+      tags:
+      - files
       summary: Read a site file
       operationId: getFile
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/FileName'
+      - $ref: '#/components/parameters/FileName'
       responses:
         '200':
           description: File content
@@ -494,43 +1258,60 @@ paths:
               schema:
                 type: object
                 properties:
-                  name: { $ref: '#/components/schemas/EditableFile' }
-                  content: { type: string }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '501': { $ref: '#/components/responses/NotOnVercel' }
+                  name:
+                    $ref: '#/components/schemas/EditableFile'
+                  content:
+                    type: string
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotOnVercel'
     put:
-      tags: [files]
+      tags:
+      - files
       summary: Save a site file
       description: A `.bak` backup is made first, then the file is written atomically.
       operationId: saveFile
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/FileName'
+      - $ref: '#/components/parameters/FileName'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [content]
+              required:
+              - content
               properties:
-                content: { type: string, minLength: 1, maxLength: 1048576 }
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 1048576
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '400': { $ref: '#/components/responses/Invalid' }
-        '401': { $ref: '#/components/responses/LoginRequired' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '501': { $ref: '#/components/responses/NotOnVercel' }
-
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/LoginRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotOnVercel'
   /api/files/{fileName}/restore:
     post:
-      tags: [files]
+      tags:
+      - files
       summary: Restore the latest backup of a file
       operationId: restoreFile
-      security: [ { adminCookie: [] } ]
+      security:
+      - adminCookie: []
       parameters:
-        - $ref: '#/components/parameters/FileName'
+      - $ref: '#/components/parameters/FileName'
       responses:
         '200':
           description: Restored
@@ -539,18 +1320,27 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean, example: true }
-                  restored: { type: string, example: 'styles.css' }
-                  backupsLeft: { type: integer, example: 1 }
-        '401': { $ref: '#/components/responses/LoginRequired' }
+                  ok:
+                    type: boolean
+                    example: true
+                  restored:
+                    type: string
+                    example: styles.css
+                  backupsLeft:
+                    type: integer
+                    example: 1
+        '401':
+          $ref: '#/components/responses/LoginRequired'
         '404':
           description: No backup
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { error: no_backup }
-        '501': { $ref: '#/components/responses/NotOnVercel' }
-
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: no_backup
+        '501':
+          $ref: '#/components/responses/NotOnVercel'
 components:
   securitySchemes:
     adminCookie:
@@ -558,24 +1348,34 @@ components:
       in: cookie
       name: th_admin
       description: Session cookie set by `POST /api/login`. 64 hex characters, valid 12 hours.
-
+    userCookie:
+      type: apiKey
+      in: cookie
+      name: th_user
+      description: Visitor session cookie set by `POST /api/auth/register`, `/api/auth/login` or `/api/auth/reset`. 64 hex characters, valid 30 days.
   parameters:
     RequestId:
       name: requestId
       in: path
       required: true
-      schema: { type: string, pattern: '^[a-z0-9-]+$', example: 'r-m3k9x2-7fa1' }
+      schema:
+        type: string
+        pattern: ^[a-z0-9-]+$
+        example: r-m3k9x2-7fa1
     HostId:
       name: hostId
       in: path
       required: true
-      schema: { type: string, pattern: '^[a-z0-9-]+$', example: 'h-aigul-yurt' }
+      schema:
+        type: string
+        pattern: ^[a-z0-9-]+$
+        example: h-aigul-yurt
     FileName:
       name: fileName
       in: path
       required: true
-      schema: { $ref: '#/components/schemas/EditableFile' }
-
+      schema:
+        $ref: '#/components/schemas/EditableFile'
   responses:
     Ok:
       description: Success
@@ -584,7 +1384,9 @@ components:
           schema:
             type: object
             properties:
-              ok: { type: boolean, example: true }
+              ok:
+                type: boolean
+                example: true
     Created:
       description: Created
       content:
@@ -592,124 +1394,287 @@ components:
           schema:
             type: object
             properties:
-              ok: { type: boolean, example: true }
+              ok:
+                type: boolean
+                example: true
     Invalid:
       description: Validation failed
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: invalid, fields: [name, contact] }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: invalid
+            fields:
+            - name
+            - contact
     LoginRequired:
       description: Admin session required
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: login_required }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: login_required
     NotFound:
       description: Not found
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: not_found }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: not_found
     TooMany:
       description: Rate limit exceeded
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: too_many }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: too_many
     TooLarge:
       description: Body too large
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: too_large }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: too_large
     DeliveryFailed:
       description: No database and the Telegram message could not be sent
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: delivery_failed, telegram: false }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: delivery_failed
+            telegram: false
     NoDatabase:
       description: Database not configured or unreachable
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: database_not_configured }
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: database_not_configured
     NotOnVercel:
       description: File editing is not available on Vercel
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { error: not_available_on_vercel }
-
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: not_available_on_vercel
+    SignInRequired:
+      description: No visitor session (sign in first)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: sign_in_required
+    CodeError:
+      description: Wrong or expired code
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                enum:
+                - wrong_code
+                - code_expired
+              attemptsLeft:
+                type: integer
+                example: 4
   schemas:
     Error:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
-        error: { type: string, example: invalid }
+        error:
+          type: string
+          example: invalid
         fields:
           type: array
-          items: { type: string }
-
+          items:
+            type: string
     Health:
       type: object
       properties:
-        ok: { type: boolean, example: true }
-        version: { type: string, example: '3.0.0' }
-        database: { type: string, enum: [connected, not_configured, unreachable] }
-        telegram: { type: boolean, example: true }
-        hosting: { type: string, enum: [vercel, node] }
-
+        ok:
+          type: boolean
+          example: true
+        version:
+          type: string
+          example: 3.0.0
+        database:
+          type: string
+          enum:
+          - connected
+          - not_configured
+          - unreachable
+        telegram:
+          type: boolean
+          example: true
+        hosting:
+          type: string
+          enum:
+          - vercel
+          - node
+        mail:
+          type: string
+          enum:
+          - smtp
+          - resend
+          - 'off'
+          description: How confirmation e-mails are sent
     Lang:
       type: string
-      enum: [en, ky, ru]
+      enum:
+      - en
+      - ky
+      - ru
       example: en
     Destination:
       type: string
       description: Destination slug from the catalog
-      enum: [issyk-kul, ala-archa, sary-chelek, song-kul, karakol, jeti-oguz, ala-kul, kochkor, tash-rabat, arslanbob]
+      enum:
+      - issyk-kul
+      - ala-archa
+      - sary-chelek
+      - song-kul
+      - karakol
+      - jeti-oguz
+      - ala-kul
+      - kochkor
+      - tash-rabat
+      - arslanbob
     TripIdea:
       type: string
       description: Trip planner idea, `mood-days`
-      enum: [lakes-3, lakes-5, lakes-7, trails-3, trails-5, trails-7, culture-3, culture-5, culture-7]
+      enum:
+      - lakes-3
+      - lakes-5
+      - lakes-7
+      - trails-3
+      - trails-5
+      - trails-7
+      - culture-3
+      - culture-5
+      - culture-7
     RequestStatus:
       type: string
-      enum: [new, progress, done]
+      enum:
+      - new
+      - progress
+      - done
       example: progress
     HostStatus:
       type: string
-      enum: [pending, approved, rejected]
+      enum:
+      - pending
+      - approved
+      - rejected
     HostType:
       type: string
-      enum: [guide, yurt, driver, horse, craft, food]
+      enum:
+      - guide
+      - yurt
+      - driver
+      - horse
+      - craft
+      - food
     Region:
       type: string
-      enum: [bishkek, chuy, issykkul, naryn, jalalabad, osh, talas, batken]
+      enum:
+      - bishkek
+      - chuy
+      - issykkul
+      - naryn
+      - jalalabad
+      - osh
+      - talas
+      - batken
     SpokenLanguage:
       type: string
-      enum: [en, ky, ru, de, fr, zh, tr, ko, ja, es]
+      enum:
+      - en
+      - ky
+      - ru
+      - de
+      - fr
+      - zh
+      - tr
+      - ko
+      - ja
+      - es
     EditableFile:
       type: string
-      enum: [index.html, styles.css, script.js]
-
+      enum:
+      - index.html
+      - styles.css
+      - script.js
     NewRequest:
       type: object
-      required: [kind, name, contact]
+      required:
+      - kind
+      - name
+      - contact
       properties:
-        kind: { type: string, enum: [trip, place, host, general], example: trip }
-        name: { type: string, maxLength: 80, example: 'Anna Schmidt' }
-        contact: { type: string, minLength: 3, maxLength: 120, example: 'anna@example.com' }
-        country: { type: string, maxLength: 60, example: Germany }
-        month: { type: string, maxLength: 40, example: July }
-        group: { type: integer, minimum: 1, maximum: 99, example: 2 }
-        note: { type: string, maxLength: 800, example: 'We would like to sleep in a yurt at Song-Kul.' }
-        lang: { $ref: '#/components/schemas/Lang' }
-        page: { type: string, maxLength: 100, example: '#planner' }
-        idea: { $ref: '#/components/schemas/TripIdea' }
-        place: { $ref: '#/components/schemas/Destination' }
-        hostId: { type: string, description: 'ID of an approved host (for kind=host)' }
-        website: { type: string, description: 'Honeypot. Leave empty.', example: '' }
+        kind:
+          type: string
+          enum:
+          - trip
+          - place
+          - host
+          - general
+          example: trip
+        name:
+          type: string
+          maxLength: 80
+          example: Anna Schmidt
+        contact:
+          type: string
+          minLength: 3
+          maxLength: 120
+          example: anna@example.com
+        country:
+          type: string
+          maxLength: 60
+          example: Germany
+        month:
+          type: string
+          maxLength: 40
+          example: July
+        group:
+          type: integer
+          minimum: 1
+          maximum: 99
+          example: 2
+        note:
+          type: string
+          maxLength: 800
+          example: We would like to sleep in a yurt at Song-Kul.
+        lang:
+          $ref: '#/components/schemas/Lang'
+        page:
+          type: string
+          maxLength: 100
+          example: '#planner'
+        idea:
+          $ref: '#/components/schemas/TripIdea'
+        place:
+          $ref: '#/components/schemas/Destination'
+        hostId:
+          type: string
+          description: ID of an approved host (for kind=host)
+        website:
+          type: string
+          description: Honeypot. Leave empty.
+          example: ''
       example:
         kind: trip
         name: Anna Schmidt
@@ -721,204 +1686,409 @@ components:
         lang: en
         page: '#planner'
         idea: lakes-5
-
     TripRequest:
       type: object
       properties:
-        id: { type: string, example: 'r-m3k9x2-7fa1' }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-        firstResponseAt: { type: string, format: date-time, nullable: true }
-        status: { $ref: '#/components/schemas/RequestStatus' }
-        kind: { type: string, enum: [trip, place, host, general] }
-        name: { type: string, example: 'Anna Schmidt' }
-        contact: { type: string, example: 'anna@example.com' }
-        country: { type: string, example: Germany }
-        month: { type: string, example: July }
-        group: { type: integer, nullable: true, example: 2 }
-        note: { type: string }
-        idea: { type: string, nullable: true, example: lakes-5 }
-        place: { type: string, nullable: true }
-        hostId: { type: string, nullable: true }
-        hostName: { type: string, nullable: true }
-        lang: { $ref: '#/components/schemas/Lang' }
-        page: { type: string }
-        telegram: { type: boolean, description: 'Delivered to Telegram', example: true }
-
+        id:
+          type: string
+          example: r-m3k9x2-7fa1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        firstResponseAt:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        kind:
+          type: string
+          enum:
+          - trip
+          - place
+          - host
+          - general
+        name:
+          type: string
+          example: Anna Schmidt
+        contact:
+          type: string
+          example: anna@example.com
+        country:
+          type: string
+          example: Germany
+        month:
+          type: string
+          example: July
+        group:
+          type: integer
+          nullable: true
+          example: 2
+        note:
+          type: string
+        idea:
+          type: string
+          nullable: true
+          example: lakes-5
+        place:
+          type: string
+          nullable: true
+        hostId:
+          type: string
+          nullable: true
+        hostName:
+          type: string
+          nullable: true
+        lang:
+          $ref: '#/components/schemas/Lang'
+        page:
+          type: string
+        telegram:
+          type: boolean
+          description: Delivered to Telegram
+          example: true
+        userId:
+          type: string
+          description: Account that sent it (if signed in)
+          example: '42'
     HostOffer:
       type: object
-      required: [title, duration]
+      required:
+      - title
+      - duration
       properties:
-        title: { type: string, maxLength: 120, example: 'Night in a family yurt at Song-Kul' }
-        duration: { type: string, maxLength: 40, example: '2 nights' }
-        priceFrom: { type: number, minimum: 0, maximum: 100000, example: 45 }
-
+        title:
+          type: string
+          maxLength: 120
+          example: Night in a family yurt at Song-Kul
+        duration:
+          type: string
+          maxLength: 40
+          example: 2 nights
+        priceFrom:
+          type: number
+          minimum: 0
+          maximum: 100000
+          example: 45
     HostContacts:
       type: object
       description: At least one contact is required.
       properties:
-        telegram: { type: string, maxLength: 33, pattern: '^@?[A-Za-z0-9_]{5,32}$', example: aigul_yurt }
-        whatsapp: { type: string, maxLength: 24, pattern: '^\+?[0-9 ()-]{7,22}$', example: '+996 555 123 456' }
-        email: { type: string, maxLength: 120, format: email, example: 'aigul@example.com' }
-
+        telegram:
+          type: string
+          maxLength: 33
+          pattern: ^@?[A-Za-z0-9_]{5,32}$
+          example: aigul_yurt
+        whatsapp:
+          type: string
+          maxLength: 24
+          pattern: ^\+?[0-9 ()-]{7,22}$
+          example: +996 555 123 456
+        email:
+          type: string
+          maxLength: 120
+          format: email
+          example: aigul@example.com
     HostApplication:
       type: object
-      required: [name, type, region, languages, about, offer, contacts, consent]
+      required:
+      - name
+      - type
+      - region
+      - languages
+      - about
+      - offer
+      - contacts
+      - consent
       properties:
-        name: { type: string, maxLength: 80, example: 'Aigul' }
-        type: { $ref: '#/components/schemas/HostType' }
-        region: { $ref: '#/components/schemas/Region' }
+        name:
+          type: string
+          maxLength: 80
+          example: Aigul
+        type:
+          $ref: '#/components/schemas/HostType'
+        region:
+          $ref: '#/components/schemas/Region'
         languages:
           type: array
           minItems: 1
           maxItems: 10
-          items: { $ref: '#/components/schemas/SpokenLanguage' }
-          example: [ky, ru, en]
-        about: { type: string, minLength: 20, maxLength: 1500, example: 'Our family has kept yurts on the shore of Song-Kul for three generations.' }
-        aboutLang: { $ref: '#/components/schemas/Lang' }
-        offer: { $ref: '#/components/schemas/HostOffer' }
-        contacts: { $ref: '#/components/schemas/HostContacts' }
-        showContacts: { type: boolean, description: 'Show Telegram/WhatsApp publicly', example: true }
-        image: { type: string, maxLength: 600, description: '/uploads/… path or https URL' }
-        consent: { type: boolean, enum: [true], description: 'Must be true' }
-        website: { type: string, description: 'Honeypot. Leave empty.', example: '' }
-
+          items:
+            $ref: '#/components/schemas/SpokenLanguage'
+          example:
+          - ky
+          - ru
+          - en
+        about:
+          type: string
+          minLength: 20
+          maxLength: 1500
+          example: Our family has kept yurts on the shore of Song-Kul for three generations.
+        aboutLang:
+          $ref: '#/components/schemas/Lang'
+        offer:
+          $ref: '#/components/schemas/HostOffer'
+        contacts:
+          $ref: '#/components/schemas/HostContacts'
+        showContacts:
+          type: boolean
+          description: Show Telegram/WhatsApp publicly
+          example: true
+        image:
+          type: string
+          maxLength: 600
+          description: /uploads/… path or https URL
+        consent:
+          type: boolean
+          enum:
+          - true
+          description: Must be true
+        website:
+          type: string
+          description: Honeypot. Leave empty.
+          example: ''
     HostUpdate:
       type: object
       description: Any subset of the application fields plus status.
       properties:
-        status: { $ref: '#/components/schemas/HostStatus' }
-        name: { type: string, maxLength: 80 }
-        type: { $ref: '#/components/schemas/HostType' }
-        region: { $ref: '#/components/schemas/Region' }
+        status:
+          $ref: '#/components/schemas/HostStatus'
+        name:
+          type: string
+          maxLength: 80
+        type:
+          $ref: '#/components/schemas/HostType'
+        region:
+          $ref: '#/components/schemas/Region'
         languages:
           type: array
-          items: { $ref: '#/components/schemas/SpokenLanguage' }
-        about: { type: string, minLength: 20, maxLength: 1500 }
-        aboutLang: { $ref: '#/components/schemas/Lang' }
-        offer: { $ref: '#/components/schemas/HostOffer' }
-        contacts: { $ref: '#/components/schemas/HostContacts' }
-        showContacts: { type: boolean }
-        image: { type: string, maxLength: 600 }
-      example: { status: approved }
-
+          items:
+            $ref: '#/components/schemas/SpokenLanguage'
+        about:
+          type: string
+          minLength: 20
+          maxLength: 1500
+        aboutLang:
+          $ref: '#/components/schemas/Lang'
+        offer:
+          $ref: '#/components/schemas/HostOffer'
+        contacts:
+          $ref: '#/components/schemas/HostContacts'
+        showContacts:
+          type: boolean
+        image:
+          type: string
+          maxLength: 600
+      example:
+        status: approved
     PublicHost:
       type: object
       properties:
-        id: { type: string, example: 'h-aigul-yurt' }
-        example: { type: boolean, description: 'Demo profile', example: false }
-        name: { type: string, example: Aigul }
-        type: { $ref: '#/components/schemas/HostType' }
-        region: { $ref: '#/components/schemas/Region' }
+        id:
+          type: string
+          example: h-aigul-yurt
+        example:
+          type: boolean
+          description: Demo profile
+          example: false
+        name:
+          type: string
+          example: Aigul
+        type:
+          $ref: '#/components/schemas/HostType'
+        region:
+          $ref: '#/components/schemas/Region'
         languages:
           type: array
-          items: { $ref: '#/components/schemas/SpokenLanguage' }
-        about: { type: string }
-        aboutLang: { $ref: '#/components/schemas/Lang' }
-        offer: { $ref: '#/components/schemas/HostOffer' }
-        image: { type: string, nullable: true }
-        showContacts: { type: boolean }
+          items:
+            $ref: '#/components/schemas/SpokenLanguage'
+        about:
+          type: string
+        aboutLang:
+          $ref: '#/components/schemas/Lang'
+        offer:
+          $ref: '#/components/schemas/HostOffer'
+        image:
+          type: string
+          nullable: true
+        showContacts:
+          type: boolean
         contacts:
           type: object
           description: Only when showContacts is true. Email is never public.
           properties:
-            telegram: { type: string }
-            whatsapp: { type: string }
-
+            telegram:
+              type: string
+            whatsapp:
+              type: string
     Host:
       allOf:
-        - $ref: '#/components/schemas/PublicHost'
-        - type: object
-          properties:
-            status: { $ref: '#/components/schemas/HostStatus' }
-            contacts: { $ref: '#/components/schemas/HostContacts' }
-            createdAt: { type: string, format: date-time }
-            updatedAt: { type: string, format: date-time }
-
+      - $ref: '#/components/schemas/PublicHost'
+      - type: object
+        properties:
+          status:
+            $ref: '#/components/schemas/HostStatus'
+          contacts:
+            $ref: '#/components/schemas/HostContacts'
+          createdAt:
+            type: string
+            format: date-time
+          updatedAt:
+            type: string
+            format: date-time
     Contacts:
       type: object
       properties:
-        telegram: { type: string, maxLength: 33, example: nomadhorizon }
-        whatsapp: { type: string, maxLength: 24, example: '+996 700 000 000' }
-        email: { type: string, maxLength: 120, format: email, example: 'hello@nomadhorizon.kg' }
-
+        telegram:
+          type: string
+          maxLength: 33
+          example: nomadhorizon
+        whatsapp:
+          type: string
+          maxLength: 24
+          example: +996 700 000 000
+        email:
+          type: string
+          maxLength: 120
+          format: email
+          example: hello@nomadhorizon.kg
     Hero:
       type: object
       properties:
-        eyebrow: { type: string, maxLength: 120 }
-        titleLine: { type: string, maxLength: 80 }
-        titleEmphasis: { type: string, maxLength: 80 }
-        copyFirst: { type: string, maxLength: 400 }
-        copySecond: { type: string, maxLength: 400 }
+        eyebrow:
+          type: string
+          maxLength: 120
+        titleLine:
+          type: string
+          maxLength: 80
+        titleEmphasis:
+          type: string
+          maxLength: 80
+        copyFirst:
+          type: string
+          maxLength: 400
+        copySecond:
+          type: string
+          maxLength: 400
     Journey:
       type: object
       properties:
-        label: { type: string, maxLength: 60 }
-        duration: { type: string, maxLength: 40 }
-        title: { type: string, maxLength: 80 }
-        description: { type: string, maxLength: 500 }
-        alt: { type: string, maxLength: 200 }
-        image: { type: string }
+        label:
+          type: string
+          maxLength: 60
+        duration:
+          type: string
+          maxLength: 40
+        title:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+        alt:
+          type: string
+          maxLength: 200
+        image:
+          type: string
     Land:
       type: object
       properties:
-        titleLine: { type: string, maxLength: 80 }
-        titleEmphasis: { type: string, maxLength: 80 }
-        description: { type: string, maxLength: 1500 }
-        alt: { type: string, maxLength: 200 }
-        caption: { type: string, maxLength: 160 }
-        image: { type: string }
+        titleLine:
+          type: string
+          maxLength: 80
+        titleEmphasis:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 1500
+        alt:
+          type: string
+          maxLength: 200
+        caption:
+          type: string
+          maxLength: 160
+        image:
+          type: string
     DestinationText:
       type: object
       properties:
-        name: { type: string, maxLength: 60 }
-        short: { type: string, maxLength: 200 }
-        story: { type: string, maxLength: 1500 }
-        alt: { type: string, maxLength: 200 }
-        image: { type: string }
-
+        name:
+          type: string
+          maxLength: 60
+        short:
+          type: string
+          maxLength: 200
+        story:
+          type: string
+          maxLength: 1500
+        alt:
+          type: string
+          maxLength: 200
+        image:
+          type: string
     SiteContent:
       type: object
       properties:
-        version: { type: integer, example: 3 }
-        updatedAt: { type: string, format: date-time }
-        hero: { $ref: '#/components/schemas/Hero' }
+        version:
+          type: integer
+          example: 3
+        updatedAt:
+          type: string
+          format: date-time
+        hero:
+          $ref: '#/components/schemas/Hero'
         journeys:
           type: array
-          items: { $ref: '#/components/schemas/Journey' }
-        land: { $ref: '#/components/schemas/Land' }
+          items:
+            $ref: '#/components/schemas/Journey'
+        land:
+          $ref: '#/components/schemas/Land'
         destinations:
           type: object
           description: Keyed by destination slug
-          additionalProperties: { $ref: '#/components/schemas/DestinationText' }
-        contacts: { $ref: '#/components/schemas/Contacts' }
+          additionalProperties:
+            $ref: '#/components/schemas/DestinationText'
+        contacts:
+          $ref: '#/components/schemas/Contacts'
         locales:
           type: object
           description: Texts for ky and ru
-          additionalProperties: { type: object }
-
+          additionalProperties:
+            type: object
     ContentUpdate:
       type: object
-      required: [lang]
+      required:
+      - lang
       properties:
-        lang: { $ref: '#/components/schemas/Lang' }
-        hero: { $ref: '#/components/schemas/Hero' }
+        lang:
+          $ref: '#/components/schemas/Lang'
+        hero:
+          $ref: '#/components/schemas/Hero'
         journeys:
           type: array
           minItems: 3
           maxItems: 3
-          items: { $ref: '#/components/schemas/Journey' }
-        land: { $ref: '#/components/schemas/Land' }
+          items:
+            $ref: '#/components/schemas/Journey'
+        land:
+          $ref: '#/components/schemas/Land'
         destinations:
           type: object
-          additionalProperties: { $ref: '#/components/schemas/DestinationText' }
-
+          additionalProperties:
+            $ref: '#/components/schemas/DestinationText'
     Goal:
       type: object
       properties:
-        value: { type: number, nullable: true, description: 'null when there are no visits' }
-        target: { type: number }
-
+        value:
+          type: number
+          nullable: true
+          description: null when there are no visits
+        target:
+          type: number
     Stats:
       type: object
       properties:
@@ -928,25 +2098,85 @@ components:
           items:
             type: object
             properties:
-              date: { type: string, format: date, example: '2026-11-18' }
-            additionalProperties: { type: integer }
+              date:
+                type: string
+                format: date
+                example: '2026-11-18'
+            additionalProperties:
+              type: integer
         totals:
           type: object
-          additionalProperties: { type: integer }
-          example: { visit: 1240, planner_seen: 530, planner_result: 310, request_sent: 41 }
+          additionalProperties:
+            type: integer
+          example:
+            visit: 1240
+            planner_seen: 530
+            planner_result: 310
+            request_sent: 41
         goals:
           type: object
           properties:
-            G1: { allOf: [ { $ref: '#/components/schemas/Goal' } ], description: 'Planner seen per visit, target 40%' }
-            G2: { allOf: [ { $ref: '#/components/schemas/Goal' } ], description: 'Planner results per 100 visits, target 25' }
-            G5: { allOf: [ { $ref: '#/components/schemas/Goal' } ], description: 'Requests per 100 visits, target 3' }
-            G6: { allOf: [ { $ref: '#/components/schemas/Goal' } ], description: 'Requests answered within a day, target 90%' }
+            G1:
+              allOf:
+              - $ref: '#/components/schemas/Goal'
+              description: Planner seen per visit, target 40%
+            G2:
+              allOf:
+              - $ref: '#/components/schemas/Goal'
+              description: Planner results per 100 visits, target 25
+            G5:
+              allOf:
+              - $ref: '#/components/schemas/Goal'
+              description: Requests per 100 visits, target 3
+            G6:
+              allOf:
+              - $ref: '#/components/schemas/Goal'
+              description: Requests answered within a day, target 90%
         hosts:
           type: object
           properties:
-            pending: { type: integer, example: 2 }
-            approved: { type: integer, example: 6 }
+            pending:
+              type: integer
+              example: 2
+            approved:
+              type: integer
+              example: 6
         requests:
           type: object
           properties:
-            open: { type: integer, example: 5 }
+            open:
+              type: integer
+              example: 5
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '42'
+        name:
+          type: string
+          example: Aida
+        email:
+          type: string
+          format: email
+          example: aida@example.com
+        emailVerified:
+          type: boolean
+          example: true
+        lang:
+          $ref: '#/components/schemas/Lang'
+        createdAt:
+          type: string
+          format: date-time
+    AdminUser:
+      allOf:
+      - $ref: '#/components/schemas/User'
+      - type: object
+        properties:
+          lastLoginAt:
+            type: string
+            format: date-time
+            nullable: true
+          requests:
+            type: integer
+            example: 2

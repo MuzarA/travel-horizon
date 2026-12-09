@@ -42,6 +42,64 @@ async function call(method, url, body, opts) {
   return { status: res.status, json, text, headers: res.headers };
 }
 
+/* A tiny SMTP server: the site sends its confirmation and reset e-mails here, the tests read the codes. */
+const net = require('net');
+const SMTP_PORT = PORT + 600;
+const mails = [];
+const smtp = net.createServer((sock) => {
+  let buf = '', inData = false, data = '', step = '', rcpt = '';
+  const w = (l) => sock.write(l + '\r\n');
+  sock.on('error', () => {});
+  sock.on('data', (d) => {
+    buf += d.toString();
+    let i;
+    while ((i = buf.indexOf('\r\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (inData) {
+        if (line === '.') {
+          inData = false;
+          const parts = data.split(/\n--/).filter((x) => /text\/plain/.test(x));
+          const text = parts.length ? Buffer.from(parts[0].split('\n\n').slice(1).join('').replace(/\s+/g, ''), 'base64').toString('utf8') : '';
+          mails.push({ to: rcpt, raw: data, text }); data = ''; w('250 queued');
+        } else data += line.replace(/^\.\./, '.') + '\n';
+        continue;
+      }
+      if (step === 'user') { step = 'pass'; w('334 UGFzc3dvcmQ6'); continue; }
+      if (step === 'pass') { step = ''; w(Buffer.from(line, 'base64').toString() === 'smtp-secret' ? '235 ok' : '535 bad'); continue; }
+      const c = line.split(' ')[0].toUpperCase();
+      if (c === 'EHLO') { w('250-test'); w('250 AUTH LOGIN'); }
+      else if (c === 'AUTH') { step = 'user'; w('334 VXNlcm5hbWU6'); }
+      else if (c === 'RCPT') { rcpt = (/<([^>]+)>/.exec(line) || [])[1]; w('250 ok'); }
+      else if (c === 'MAIL') w('250 ok');
+      else if (c === 'DATA') { inData = true; w('354 go'); }
+      else if (c === 'QUIT') { w('221 bye'); sock.end(); }
+      else w('500 ?');
+    }
+  });
+  w('220 test smtp');
+});
+function lastCode(to) {
+  const m = mails.filter((x) => x.to === to).pop();
+  const c = m && /(\d{6})/.exec(m.text);
+  return c ? c[1] : null;
+}
+/* Requests as a visitor, with their own cookie jar (separate from the admin cookie). */
+function visitor() {
+  let jar = '';
+  return async function (method, url, body, opts) {
+    opts = opts || {};
+    const headers = { Origin: BASE };
+    if (jar) headers.Cookie = jar;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch(BASE + url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = res.headers.get('set-cookie');
+    if (set && /th_user=/.test(set)) jar = /th_user=;/.test(set) ? '' : set.split(';')[0];
+    const text = await res.text();
+    let json = null; try { json = JSON.parse(text); } catch (e) { /* not json */ }
+    return { status: res.status, json, setCookie: set || '' };
+  };
+}
+
 function loadTH() {
   const sb = { window: {} }; sb.window = sb; vm.createContext(sb);
   for (const f of ['translations.js', 'catalog.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, 'public', f), 'utf8'), sb);
@@ -55,6 +113,7 @@ function keysDeep(o, prefix) {
 function emptyDeep(o, prefix) { return keysDeep(o, prefix).filter((k) => { const v = k.split(/\.|\[|\]/).filter(Boolean).reduce((a, x) => a[x], o); return typeof v === 'string' && !v.trim(); }); }
 
 async function main() {
+  await new Promise((r) => smtp.listen(SMTP_PORT, '127.0.0.1', r));
   console.log('\nTranslations and planner');
   const TH = loadTH();
   let routesOk = 0;
@@ -78,7 +137,8 @@ async function main() {
   let log = '', server = null;
   async function startServer(databaseUrl) {
     server = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
-      env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DATABASE_URL: databaseUrl, POSTGRES_URL: '', ADMIN_PASSWORD: PASSWORD, LOGIN_BLOCK_SECONDS: '2', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', VERCEL: '' }),
+      env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DATABASE_URL: databaseUrl, POSTGRES_URL: '', ADMIN_PASSWORD: PASSWORD, LOGIN_BLOCK_SECONDS: '2', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', VERCEL: '',
+        SMTP_HOST: '127.0.0.1', SMTP_PORT: String(SMTP_PORT), SMTP_USER: 'site@test.kg', SMTP_PASS: 'smtp-secret', SMTP_ALLOW_PLAIN: '1', RESEND_API_KEY: '', MAIL_FROM: '', MAIL_LOG_CODES: '' }),
       stdio: ['ignore', 'pipe', 'pipe']
     });
     server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
@@ -101,7 +161,7 @@ async function main() {
     const h1 = await startServer(DB_URL);
     check('the server connects to PostgreSQL', h1.database === 'connected', JSON.stringify(h1));
     const tables = (await db.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1")).rows.map((r) => r.table_name).join(',');
-    check('all 8 tables are created', tables === 'audit_log,hosts,login_attempts,requests,sessions,settings,stats_daily,uploads', tables);
+    check('all 11 tables are created', tables === 'audit_log,email_codes,hosts,login_attempts,requests,sessions,settings,stats_daily,uploads,user_sessions,users', tables);
     check('the Vercel route form /api?__path=… reaches the API', (await call('GET', '/api?__path=/api/health')).json.database === 'connected');
     const home = await call('GET', '/');
     check('home page is served with a Content Security Policy', home.status === 200 && /default-src 'self'/.test(home.headers.get('content-security-policy') || ''));
@@ -213,6 +273,63 @@ async function main() {
     const hostRow = (await db.query("SELECT status, languages FROM hosts WHERE name = 'Test Host'")).rows[0];
     check('the host application is a real row in the hosts table', !!hostRow && hostRow.status === 'rejected' && hostRow.languages.join() === 'ky,en');
 
+    console.log('\nVisitor accounts (registration by e-mail)');
+    const v1 = visitor(), v2 = visitor();
+    const email = 'traveller@example.com';
+    check('/api/auth/me without a session returns no user and says e-mail confirmation is on',
+      await v1('GET', '/api/auth/me').then((r) => r.status === 200 && r.json.user === null && r.json.emailConfirmation === true));
+    let r1 = await v1('POST', '/api/auth/register', { name: 'Aida', email: 'not-an-email', password: '123', consent: false });
+    check('registration checks the e-mail, password length (8+) and consent', r1.status === 400 && ['email', 'password', 'consent'].every((f) => r1.json.fields.includes(f)), JSON.stringify(r1.json));
+    r1 = await v1('POST', '/api/auth/register', { name: 'Aida', email: ' Traveller@Example.COM ', password: 'secret-pass-1', consent: true, lang: 'ru' });
+    check('registration creates the account (201) and signs the visitor in with an HttpOnly cookie',
+      r1.status === 201 && r1.json.user.email === email && r1.json.user.emailVerified === false && r1.json.verificationRequired === true && /th_user=[a-f0-9]{64}; HttpOnly/.test(r1.setCookie), JSON.stringify(r1.json));
+    await sleep(200);
+    const code1 = lastCode(email);
+    check('a confirmation e-mail with a 6-digit code is sent over SMTP', r1.json.mail === 'sent' && !!code1 && /Ваш код/.test(mails[mails.length - 1].text), JSON.stringify(mails.map((m) => m.to)));
+    check('the same e-mail cannot be registered twice', (await v2('POST', '/api/auth/register', { name: 'X', email: email.toUpperCase(), password: 'another-pass-1', consent: true })).status === 409);
+    const urow = (await db.query('SELECT email, password_hash, password_salt FROM users WHERE email = $1', [email])).rows[0];
+    check('the user is a row in the users table, the password is stored only as a scrypt hash', !!urow && urow.password_hash.length === 128 && !/secret-pass-1/.test(JSON.stringify(urow)));
+    const wrong = await v1('POST', '/api/auth/verify', { code: code1 === '000000' ? '111111' : '000000' });
+    check('a wrong code is refused and the attempts left are shown', wrong.status === 400 && wrong.json.error === 'wrong_code' && wrong.json.attemptsLeft === 4);
+    check('a new code cannot be requested more than once a minute', (await v1('POST', '/api/auth/resend', {})).status === 429);
+    const ok = await v1('POST', '/api/auth/verify', { code: code1 });
+    check('the right code confirms the e-mail', ok.status === 200 && ok.json.user.emailVerified === true);
+    check('the code works only once', (await db.query('SELECT 1 FROM email_codes')).rows.length === 0);
+
+    await v1('POST', '/api/requests', { kind: 'trip', idea: 'lakes-3', name: 'Aida', contact: email, group: 3 });
+    await call('POST', '/api/requests', { kind: 'general', name: 'Guest', contact: 'guest@example.com' }, { noCookie: true });
+    const mine = await v1('GET', '/api/auth/requests');
+    check('a request sent while signed in appears in "My requests" (and only the visitor’s own)', mine.status === 200 && mine.json.requests.length === 1 && mine.json.requests[0].idea === 'lakes-3' && mine.json.requests[0].status === 'new');
+    check('a guest cannot open "My requests"', (await v2('GET', '/api/auth/requests')).status === 401);
+
+    check('sign out ends the visitor session', (await v1('POST', '/api/auth/logout')).status === 200 && (await v1('GET', '/api/auth/me')).json.user === null);
+    let bad = null;
+    for (let i = 0; i < 5; i++) bad = await v1('POST', '/api/auth/login', { email, password: 'wrong-password' });
+    check('5 wrong passwords block visitor sign-in for a while', bad.status === 429 && bad.json.error === 'blocked');
+    await sleep(2200);
+    const login = await v1('POST', '/api/auth/login', { email: 'TRAVELLER@example.com', password: 'secret-pass-1' });
+    check('sign in with e-mail (any letter case) and password works after the block', login.status === 200 && login.json.user.name === 'Aida');
+
+    check('the profile name can be changed', (await v1('PATCH', '/api/auth/me', { name: 'Aida K.' })).json.user.name === 'Aida K.');
+    check('changing the password needs the current one', (await v1('POST', '/api/auth/password', { currentPassword: 'nope', newPassword: 'brand-new-pass' })).status === 401);
+    check('the password can be changed', (await v1('POST', '/api/auth/password', { currentPassword: 'secret-pass-1', newPassword: 'brand-new-pass' })).status === 200);
+
+    check('"forgot password" answers the same for an unknown e-mail', (await v2('POST', '/api/auth/forgot', { email: 'nobody@example.com' })).status === 200 && !lastCode('nobody@example.com'));
+    check('"forgot password" sends a reset code', (await v2('POST', '/api/auth/forgot', { email })).status === 200);
+    await sleep(200);
+    const rcode = lastCode(email);
+    const reset = await v2('POST', '/api/auth/reset', { email, code: rcode, password: 'after-reset-1' });
+    check('the reset code sets a new password and signs in', reset.status === 200 && reset.json.user.email === email && /th_user=[a-f0-9]{64}/.test(reset.setCookie));
+    check('after a reset the old sessions are closed', (await v1('GET', '/api/auth/me')).json.user === null);
+    check('the new password works', (await v1('POST', '/api/auth/login', { email, password: 'after-reset-1' })).status === 200);
+
+    const users = await call('GET', '/api/admin/users');
+    check('the admin sees visitor accounts with their request count', users.status === 200 && users.json.users.length === 1 && users.json.users[0].requests === 1 && users.json.users[0].emailVerified === true);
+    check('visitors cannot open the admin users list', (await v1('GET', '/api/admin/users')).status === 401);
+    check('a visitor can delete the account with the password', (await v1('DELETE', '/api/auth/me', { password: 'after-reset-1' })).status === 200 &&
+      (await db.query('SELECT count(*)::int AS n FROM users')).rows[0].n === 0 && (await db.query('SELECT count(*)::int AS n FROM user_sessions')).rows[0].n === 0);
+    check('the request stays with the team after the account is deleted', (await db.query("SELECT user_id FROM requests WHERE idea = 'lakes-3'")).rows[0].user_id === null);
+
     console.log('\nSign out');
     await call('POST', '/api/logout');
     check('after sign out the admin API is closed', (await call('GET', '/api/requests')).status === 401);
@@ -227,6 +344,7 @@ async function main() {
     await db.end();
     await admin.query('DROP DATABASE IF EXISTS ' + TEST_DB).catch((e) => console.log('could not drop test database: ' + e.message));
     await admin.end();
+    smtp.close();
     fs.rmSync(DATA, { recursive: true, force: true });
   }
   console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
