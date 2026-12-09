@@ -430,3 +430,7 @@ fieldset[aria-invalid="true"] .checks { outline: 2px solid var(--felt); border-r
 .btn-danger { background: var(--felt); color: #fff; border-color: var(--felt); }
 .btn-danger:hover { background: #8f3323; color: #fff; }
 .account-grid .side-card > h2:first-child, .auth-card > h2:first-child { margin-top: 0; }
+.site-header.on-hero:not(.scrolled) .nav-signup { border-color: currentColor; color: inherit; }
+.nav-signup { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+.site-nav { gap: 18px; }
+@media (max-width: 1060px) { .nav-signup { margin-top: 4px; } }

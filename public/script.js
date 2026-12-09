@@ -203,7 +203,8 @@
       link('#hosts', n.hosts, view === 'hosts' || view === 'host' || view === 'become-host') + link('#before-you-go', n.before, view === 'before') +
       link('#contact', n.contact, view === 'contact') +
       (state.user ? '<a class="nav-account" href="#account"' + (view === 'account' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + esc(u.account.account) + '</span></a>'
-        : '<a class="nav-account" href="#login"' + (view === 'login' || view === 'register' || view === 'forgot' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + esc(u.account.signIn) + '</span></a>') +
+        : '<a class="nav-account" href="#login"' + (view === 'login' || view === 'forgot' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + esc(u.account.signIn) + '</span></a>' +
+          '<a class="btn btn-small btn-outline nav-signup" href="#register"' + (view === 'register' ? ' aria-current="page"' : '') + '>' + esc(u.account.signUp) + '</a>') +
       '<div class="lang-switch" role="group" aria-label="' + esc(u.langLabel) + '">' + langs + '</div>' +
       '<a class="btn btn-small btn-accent" href="#planner">' + esc(u.cta.plan) + '</a>' +
       '</nav></div></header>';
