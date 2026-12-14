@@ -50,6 +50,7 @@ function print(text, cls) {
   div.textContent = text;              // ← текст, а не HTML: <script> так и останется текстом
   screen.appendChild(div);
   scroll();
+  return { set(t) { div.textContent = t; } };   // для анимаций (полоска прогресса в hack)
 }
 function scroll() { window.scrollTo(0, document.body.scrollHeight); }
 function promptText() { return 'babushka@kompyuter:' + fs.displayCwd + '$'; }

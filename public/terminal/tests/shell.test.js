@@ -1,27 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { VirtualFS, HOME } from '../src/fs.js';
-import { History } from '../src/history.js';
-import { Shell } from '../src/shell.js';
-import { allCommands } from '../src/registry.js';
-import { initialTree } from '../src/tree.js';
-
-function makeShell() {
-  const lines = [];
-  const fs = new VirtualFS(initialTree());
-  fs.cwd = [...HOME];
-  const io = {
-    print: (text, cls) => lines.push({ text, cls }),
-    clear: () => { lines.length = 0; },
-    save() {}, resetFs() { sh.fs = new VirtualFS(initialTree()); sh.fs.cwd = [...HOME]; },
-    setTheme: () => true, theme: 'babushka', sleep: async () => {}
-  };
-  const sh = new Shell({ fs, history: new History(), commands: allCommands, io });
-  const run = async (line) => { lines.length = 0; await sh.execute(line); return lines; };
-  const text = async (line) => (await run(line)).map((l) => l.text).join('\n');
-  return { sh, run, text };
-}
+import { makeShell } from './helpers.js';
 
 test('echo "hello world" печатает одну строку с одним пробелом между словами', async () => {
   const { text } = makeShell();
