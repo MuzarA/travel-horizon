@@ -21,7 +21,7 @@ export class Shell {
     const [name, ...args] = parsed.argv;
     const cmd = Object.prototype.hasOwnProperty.call(this.commands, name) ? this.commands[name] : null;
     if (!cmd) {
-      this.io.print(name + ': команда не найдена. Наберите help — там всё, что я умею.', 'err');
+      this.io.print(name + ': команда не найдена. Наберите help — там все команды.', 'err');
       return;
     }
 

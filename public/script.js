@@ -219,7 +219,7 @@
       '<div><h2 class="foot-title">' + esc(f.locals) + '</h2><ul class="foot-list"><li><a href="#hosts">' + esc(n.hosts) + '</a></li><li><a href="#become-host">' + esc(u.become.title) + '</a></li></ul></div>' +
       '<div><h2 class="foot-title">' + esc(f.write) + '</h2><div class="foot-contacts">' + (contactLinks(c, 'foot-link') || '<a class="foot-link" href="#contact">' + esc(n.contact) + '</a>') + '</div>' +
       '<div class="lang-switch lang-switch-footer" role="group" aria-label="' + esc(u.langLabel) + '">' + langs + '</div></div>' +
-      '</div><div class="container foot-bottom"><span>© ' + new Date().getFullYear() + ' Nomad Horizon. ' + esc(f.rights) + '</span><a href="#credits">' + esc(u.credits.kicker) + '</a></div></footer>';
+      '</div><div class="container foot-bottom"><span>© ' + new Date().getFullYear() + ' Nomad Horizon. ' + esc(f.rights) + '</span><span class="foot-links"><a href="/terminal/">' + esc(f.terminal) + '</a> · <a href="#credits">' + esc(u.credits.kicker) + '</a></span></div></footer>';
   }
 
   /* ------------------------------------------------------------ home */

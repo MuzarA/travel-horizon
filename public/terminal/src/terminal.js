@@ -6,9 +6,10 @@ import { allCommands } from './registry.js';
 import { initialTree } from './tree.js';
 import { bootLines } from './boot.js';
 
-const FS_KEY = 'babushkaos.fs';
-const THEME_KEY = 'babushkaos.theme';
-export const THEMES = ['babushka', 'retro', 'cyber'];
+const FS_KEY = 'thterm.fs';
+const THEME_KEY = 'thterm.theme';
+const FS_VERSION = 'thterm.v1';    // меняется, если стартовые файлы стали другими
+export const THEMES = ['horizon', 'retro', 'cyber'];
 
 // localStorage может быть недоступен (приватный режим, запрет cookies) — терминал всё равно работает.
 const storage = (() => {
@@ -23,11 +24,12 @@ const load = (k) => { try { return storage ? storage.getItem(k) : null; } catch 
 const store = (k, v) => { try { if (storage) storage.setItem(k, v); } catch (e) { /* место кончилось — не страшно */ } };
 
 function freshFs() {
-  const fs = new VirtualFS(initialTree());
+  const fs = new VirtualFS(initialTree(window.TH));
   fs.cwd = [...HOME];
   return fs;
 }
 function loadFs() {
+  if (load(FS_VERSION + '.ok') !== '1') return freshFs();
   try { return VirtualFS.fromJSON(JSON.parse(load(FS_KEY))) || freshFs(); } catch (e) { return freshFs(); }
 }
 
@@ -53,7 +55,7 @@ function print(text, cls) {
   return { set(t) { div.textContent = t; } };   // для анимаций (полоска прогресса в hack)
 }
 function scroll() { window.scrollTo(0, document.body.scrollHeight); }
-function promptText() { return 'babushka@kompyuter:' + fs.displayCwd + '$'; }
+function promptText() { return 'traveller@horizon:' + fs.displayCwd + '$'; }
 function updatePrompt() { promptEl.textContent = promptText(); }
 
 function setTheme(name) {
@@ -66,11 +68,12 @@ function setTheme(name) {
 const io = {
   print,
   clear() { screen.textContent = ''; },
-  save() { store(FS_KEY, JSON.stringify(shell.fs)); },
+  save() { store(FS_KEY, JSON.stringify(shell.fs)); store(FS_VERSION + '.ok', '1'); },
   resetFs() { fs = freshFs(); shell.fs = fs; io.save(); },
   setTheme,
   get theme() { return document.documentElement.dataset.skin; },
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms))
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  siteUrl: location.origin
 };
 
 const shell = new Shell({ fs, history, commands: allCommands, io });
@@ -138,7 +141,7 @@ function moveEnd() { requestAnimationFrame(() => input.setSelectionRange(input.v
 document.addEventListener('click', () => { if (window.getSelection().toString() === '') input.focus(); });
 
 async function boot() {
-  setTheme(load(THEME_KEY) || 'babushka');
+  if (!setTheme(load(THEME_KEY))) setTheme('horizon');
   updatePrompt();
   const fast = new URLSearchParams(location.search).has('fast') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   form.classList.add('busy');

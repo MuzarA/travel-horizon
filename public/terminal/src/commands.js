@@ -19,7 +19,7 @@ export const baseCommands = {
     run({ out, err, commands }, args) {
       if (args[0]) {
         const c = commands[args[0]];
-        if (!c || c.hidden) return err('help: нет такой команды: ' + args[0]);
+        if (!c || c.hidden || !Object.prototype.hasOwnProperty.call(commands, args[0])) return err('help: нет такой команды: ' + args[0]);
         out(c.usage + ' — ' + c.desc);
         if (c.more) out(c.more, 'dim');
         return;
@@ -33,7 +33,7 @@ export const baseCommands = {
         out(g.toUpperCase(), 'accent');
         for (const [, c] of list) out('  ' + c.usage.padEnd(26) + c.desc);
       }
-      out('Подробнее: help <команда>. Стрелки ↑/↓ — история, Tab — дописать имя.', 'dim');
+      out('Подробнее: help <команда>. Стрелки ↑/↓ — история, Tab — дописать имя. С чего начать: cat readme.txt', 'dim');
     }
   },
 
@@ -131,7 +131,7 @@ export const baseCommands = {
 
   whoami: {
     group: 'ещё', usage: 'whoami', desc: 'кто я',
-    run({ out }) { out('babushka'); }
+    run({ out }) { out('traveller — путешественник Travel Horizon'); }
   },
 
   date: {
@@ -143,7 +143,7 @@ export const baseCommands = {
 
   reset: {
     group: 'ещё', usage: 'reset', desc: 'вернуть все файлы как были в начале',
-    run({ io, out }) { io.resetFs(); out('Всё разложила по местам, как было.', 'ok'); }
+    run({ io, out }) { io.resetFs(); out('Все файлы на местах, как в начале. Квест — заново.', 'ok'); }
   }
 };
 

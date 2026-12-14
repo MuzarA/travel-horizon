@@ -1,17 +1,17 @@
-/* Три темы через CSS-переменные: babushka (по умолчанию), retro, cyber. */
-:root, [data-skin="babushka"] {
-  --bg: #2b1d16;
-  --bg2: #3a271d;
-  --fg: #f4e4c1;
-  --dim: #b79d7a;
-  --accent: #ffcf6e;
-  --ok: #a8d99a;
-  --err: #ff9b85;
-  --prompt: #f6a5c0;
-  --dir: #8fd3ff;
+/* Три темы через CSS-переменные: horizon (цвета сайта Travel Horizon, по умолчанию), retro, cyber. */
+:root, [data-skin="horizon"] {
+  --bg: #0d3346;
+  --bg2: #134a63;
+  --fg: #f6f0e6;
+  --dim: #9fb7c2;
+  --accent: #e39a52;
+  --ok: #a9cfa6;
+  --err: #ff9f8a;
+  --prompt: #e39a52;
+  --dir: #8fd0e6;
   --font: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Courier New", monospace;
   --glow: none;
-  --frame: repeating-linear-gradient(45deg, #6b3b2e 0 10px, #7d4a39 10px 20px);
+  --frame: repeating-linear-gradient(90deg, #b5432f 0 14px, #e39a52 14px 28px, #f6f0e6 28px 32px, #134a63 32px 46px);
 }
 [data-skin="retro"] {
   --bg: #050c05;

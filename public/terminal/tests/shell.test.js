@@ -48,7 +48,7 @@ test('cd/pwd/ls: выше корня не уходим, в файл не зах�
   const { text } = makeShell();
   await text('cd ../../../../..');
   assert.equal(await text('pwd'), '/');
-  assert.match(await text('cd /home/babushka/readme.txt'), /это не папка/);
+  assert.match(await text('cd /home/traveller/readme.txt'), /это не папка/);
   assert.equal(await text('pwd'), '/');
   assert.match(await text('cat нет-такого.txt'), /нет такого файла или папки/);
 });

@@ -12,7 +12,7 @@ export const allCommands = Object.assign(Object.create(null), baseCommands, {
     async run(ctx, args) {
       await cat.run(ctx, args);
       if (args.some((p) => questOnCat(ctx.state, ctx.fs, p))) {
-        ctx.out('★ ★ ★  КВЕСТ ПРОЙДЕН  ★ ★ ★', 'accent');
+        ctx.out('★ ★ ★  КВЕСТ ПРОЙДЕН — ПАСПОРТ НАЙДЕН  ★ ★ ★', 'accent');
       }
     }
   })

@@ -2,7 +2,7 @@
 
 export class FsError extends Error {}
 
-export const HOME = ['home', 'babushka'];
+export const HOME = ['home', 'traveller'];
 
 const dir = (children = {}) => ({ type: 'dir', children });
 const file = (content = '') => ({ type: 'file', content });

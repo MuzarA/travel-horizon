@@ -5,6 +5,7 @@ Built to **Technical Requirements v2**.
 
 - Public site in **English, Kyrgyz and Russian**: home page (hero, the feeling, journeys, the land, how it works, local hosts, planner, seasons, FAQ, quote), catalogue of 10 destinations with a page each, 9 trip ideas with a page each, local hosts, “Become a host”, “Before you go”, contact.
 - Trip planner: 3 durations × 3 moods = 9 route ideas, each can be requested in one step.
+- **Terminal** at `/terminal/` — a browser terminal with the site's places, routes and travel notes as virtual files, plus the quest «Потерянный паспорт» (course project «Собери свой терминал», see `public/terminal/README.md`).
 - **Visitor accounts:** sign up with e-mail and password, a 6-digit confirmation code by e-mail, sign in, password reset by e-mail, “My account” with the visitor’s requests and their status (EN / RU / KY).
 - **Backend + PostgreSQL database:** requests, hosts, site texts, photos, admin sessions, login attempts, stats and the audit log are rows in 11 tables (`db/schema.sql`).
 - Requests are saved in the database and sent to **Telegram**; the admin inbox has statuses New / In progress / Done.

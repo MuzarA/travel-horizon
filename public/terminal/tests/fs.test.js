@@ -4,14 +4,14 @@ import { VirtualFS, FsError, dir, file } from '../src/fs.js';
 
 function makeFs() {
   return new VirtualFS(dir({
-    home: dir({ babushka: dir({ 'readme.txt': file('привет'), recepty: dir({ 'borsch.txt': file('свёкла') }), '.sekret': file('тсс') }) }),
+    home: dir({ traveller: dir({ 'readme.txt': file('привет'), recepty: dir({ 'borsch.txt': file('свёкла') }), '.sekret': file('тсс') }) }),
     tmp: dir()
   }));
 }
 
 test('cd ../../.. не уходит выше корня', () => {
   const fs = makeFs();
-  fs.cd('/home/babushka');
+  fs.cd('/home/traveller');
   fs.cd('../../../../..');
   assert.equal(fs.pwd, '/');
   fs.cd('..');
@@ -20,9 +20,9 @@ test('cd ../../.. не уходит выше корня', () => {
 
 test('cd в файл — ошибка, папка не меняется', () => {
   const fs = makeFs();
-  fs.cd('/home/babushka');
+  fs.cd('/home/traveller');
   assert.throws(() => fs.cd('readme.txt'), (e) => e instanceof FsError && /это не папка/.test(e.message));
-  assert.equal(fs.pwd, '/home/babushka');
+  assert.equal(fs.pwd, '/home/traveller');
 });
 
 test('cd в несуществующую папку — ошибка', () => {
@@ -34,18 +34,18 @@ test('cd в несуществующую папку — ошибка', () => {
 test('cd без аргумента и cd ~ ведут домой, ~ показывается в приглашении', () => {
   const fs = makeFs();
   fs.cd();
-  assert.equal(fs.pwd, '/home/babushka');
+  assert.equal(fs.pwd, '/home/traveller');
   assert.equal(fs.displayCwd, '~');
   fs.cd('recepty');
   assert.equal(fs.displayCwd, '~/recepty');
   fs.cd('/tmp'); fs.cd('~/recepty');
-  assert.equal(fs.pwd, '/home/babushka/recepty');
+  assert.equal(fs.pwd, '/home/traveller/recepty');
 });
 
 test('пути с . и // нормализуются', () => {
   const fs = makeFs();
-  fs.cd('/home//babushka/./recepty/');
-  assert.equal(fs.pwd, '/home/babushka/recepty');
+  fs.cd('/home//traveller/./recepty/');
+  assert.equal(fs.pwd, '/home/traveller/recepty');
 });
 
 test('cat несуществующего файла и cat папки — понятные ошибки', () => {
@@ -95,7 +95,7 @@ test('имена вроде constructor и __proto__ не ломают ФС', ()
 
 test('rm: файл, папка только с -r, корень и текущую папку нельзя', () => {
   const fs = makeFs();
-  fs.cd('/home/babushka/recepty');
+  fs.cd('/home/traveller/recepty');
   assert.throws(() => fs.remove('/'), /корень/);
   assert.throws(() => fs.remove('/home', { recursive: true }), /находитесь/);
   assert.throws(() => fs.remove('/tmp'), /rm -r/);

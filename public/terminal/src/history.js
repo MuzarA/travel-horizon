@@ -1,6 +1,6 @@
 // История команд. Хранилище передаётся снаружи (в браузере — localStorage), поэтому модуль тестируется в Node.
 
-const KEY = 'babushkaos.history';
+const KEY = 'thterm.history';
 const MAX = 500;
 
 export class History {

@@ -109,7 +109,7 @@
         invalid: 'Please add your name and a way to contact you.', privacy: 'We use these details only to reply to you.', close: 'Close',
         messageHost: 'Message to the host', required: 'required'
       },
-      footer: { tagline: 'Custom trips in Kyrgyzstan, designed with you and the people who live here.', explore: 'Explore', locals: 'For locals', write: 'Write to us', rights: 'All rights reserved.', place: 'Bishkek, Kyrgyzstan' },
+      footer: { tagline: 'Custom trips in Kyrgyzstan, designed with you and the people who live here.', explore: 'Explore', locals: 'For locals', write: 'Write to us', rights: 'All rights reserved.', terminal: 'Terminal', place: 'Bishkek, Kyrgyzstan' },
       credits: { kicker: 'Photo credits', title: 'Who took these photos', sub: 'Photos come from Wikimedia Commons and are used under their free licences. Thank you to every photographer.', author: 'Author', license: 'Licence', note: 'Photos are shown from Wikimedia Commons without changes other than cropping on screen.' },
       notFound: 'This page does not exist. Back to the start?'
     },
@@ -209,7 +209,7 @@
         invalid: 'Атыңызды жана байланыш маалыматын жазыңыз.', privacy: 'Бул маалыматты сизге жооп берүү үчүн гана колдонобуз.', close: 'Жабуу',
         messageHost: 'Хостко билдирүү', required: 'милдеттүү'
       },
-      footer: { tagline: 'Кыргызстан боюнча сиз жана ушул жерде жашаган адамдар менен бирге түзүлгөн жеке саякаттар.', explore: 'Карап чыгуу', locals: 'Жергиликтүүлөр үчүн', write: 'Бизге жазыңыз', rights: 'Бардык укуктар корголгон.', place: 'Бишкек, Кыргызстан' },
+      footer: { tagline: 'Кыргызстан боюнча сиз жана ушул жерде жашаган адамдар менен бирге түзүлгөн жеке саякаттар.', explore: 'Карап чыгуу', locals: 'Жергиликтүүлөр үчүн', write: 'Бизге жазыңыз', rights: 'Бардык укуктар корголгон.', terminal: 'Терминал', place: 'Бишкек, Кыргызстан' },
       credits: { kicker: 'Сүрөттөрдүн авторлору', title: 'Бул сүрөттөрдү ким тарткан', sub: 'Сүрөттөр Wikimedia Commons сайтынан алынып, эркин лицензиялар боюнча колдонулат. Ар бир сүрөтчүгө рахмат.', author: 'Автору', license: 'Лицензия', note: 'Сүрөттөр Wikimedia Commons сайтынан экранда кесилгенден башка өзгөртүүсүз көрсөтүлөт.' },
       notFound: 'Мындай барак жок. Башына кайтасызбы?'
     },
@@ -309,7 +309,7 @@
         invalid: 'Укажите имя и способ связи.', privacy: 'Мы используем эти данные только чтобы ответить вам.', close: 'Закрыть',
         messageHost: 'Сообщение хосту', required: 'обязательно'
       },
-      footer: { tagline: 'Индивидуальные поездки по Кыргызстану, которые мы придумываем вместе с вами и с теми, кто здесь живёт.', explore: 'Смотреть', locals: 'Для местных', write: 'Напишите нам', rights: 'Все права защищены.', place: 'Бишкек, Кыргызстан' },
+      footer: { tagline: 'Индивидуальные поездки по Кыргызстану, которые мы придумываем вместе с вами и с теми, кто здесь живёт.', explore: 'Смотреть', locals: 'Для местных', write: 'Напишите нам', rights: 'Все права защищены.', terminal: 'Терминал', place: 'Бишкек, Кыргызстан' },
       credits: { kicker: 'Авторы фотографий', title: 'Кто снял эти фотографии', sub: 'Фотографии взяты с Wikimedia Commons и используются по их свободным лицензиям. Спасибо каждому фотографу.', author: 'Автор', license: 'Лицензия', note: 'Фотографии показываются с Wikimedia Commons без изменений, кроме обрезки на экране.' },
       notFound: 'Такой страницы нет. Вернуться в начало?'
     }
