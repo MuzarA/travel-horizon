@@ -58,7 +58,7 @@ function updatePrompt() { promptEl.textContent = promptText(); }
 
 function setTheme(name) {
   if (!THEMES.includes(name)) return false;
-  document.documentElement.dataset.theme = name;
+  document.documentElement.dataset.skin = name;
   store(THEME_KEY, name);
   return true;
 }
@@ -69,7 +69,7 @@ const io = {
   save() { store(FS_KEY, JSON.stringify(shell.fs)); },
   resetFs() { fs = freshFs(); shell.fs = fs; io.save(); },
   setTheme,
-  get theme() { return document.documentElement.dataset.theme; },
+  get theme() { return document.documentElement.dataset.skin; },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms))
 };
 
