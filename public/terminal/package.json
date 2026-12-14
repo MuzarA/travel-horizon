@@ -1,0 +1,12 @@
+{
+  "name": "babushka-os",
+  "version": "1.0.0",
+  "description": "БабушкаOS — терминал в браузере с виртуальной файловой системой",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
