@@ -1,0 +1,87 @@
+/* Три темы через CSS-переменные: babushka (по умолчанию), retro, cyber. */
+:root, [data-theme="babushka"] {
+  --bg: #2b1d16;
+  --bg2: #3a271d;
+  --fg: #f4e4c1;
+  --dim: #b79d7a;
+  --accent: #ffcf6e;
+  --ok: #a8d99a;
+  --err: #ff9b85;
+  --prompt: #f6a5c0;
+  --dir: #8fd3ff;
+  --font: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Courier New", monospace;
+  --glow: none;
+  --frame: repeating-linear-gradient(45deg, #6b3b2e 0 10px, #7d4a39 10px 20px);
+}
+[data-theme="retro"] {
+  --bg: #050c05;
+  --bg2: #071207;
+  --fg: #39ff6a;
+  --dim: #1f9a3e;
+  --accent: #b6ff9e;
+  --ok: #8dffa5;
+  --err: #ffd24d;
+  --prompt: #39ff6a;
+  --dir: #b6ff9e;
+  --glow: 0 0 6px rgba(57, 255, 106, .55);
+  --frame: #0a1a0a;
+}
+[data-theme="cyber"] {
+  --bg: #0b0716;
+  --bg2: #120a24;
+  --fg: #e8e3ff;
+  --dim: #8c7fbf;
+  --accent: #ff2bd6;
+  --ok: #3cf2ff;
+  --err: #ff5470;
+  --prompt: #3cf2ff;
+  --dir: #ff2bd6;
+  --glow: 0 0 8px rgba(255, 43, 214, .5);
+  --frame: linear-gradient(90deg, #ff2bd6, #3cf2ff);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); }
+body {
+  color: var(--fg);
+  font: 16px/1.5 var(--font);
+  text-shadow: var(--glow);
+  border-top: 8px solid transparent;
+  border-image: var(--frame) 1;
+}
+.term { max-width: 1000px; margin: 0 auto; padding: 20px 18px 40vh; }
+
+.out { white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+.out.echo { margin-top: 6px; }
+.out.err { color: var(--err); }
+.out.ok { color: var(--ok); }
+.out.dim { color: var(--dim); }
+.out.accent { color: var(--accent); font-weight: 700; }
+.out.ls { color: var(--dir); }
+.out.art { color: var(--accent); line-height: 1.2; }
+.prompt, #prompt { color: var(--prompt); font-weight: 700; }
+
+#line { display: flex; gap: .6ch; align-items: baseline; margin-top: 6px; }
+#line.busy { visibility: hidden; }
+#prompt { white-space: nowrap; }
+#cmd {
+  flex: 1; min-width: 0;
+  background: transparent; border: 0; outline: 0; padding: 0;
+  color: var(--fg); font: inherit; text-shadow: inherit;
+  caret-color: var(--accent);
+}
+
+/* Ретро: полосы как на старом мониторе */
+[data-theme="retro"] body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .25) 0 1px, transparent 1px 3px);
+}
+[data-theme="cyber"] .out.accent { letter-spacing: .08em; }
+
+@media (max-width: 600px) {
+  body { font-size: 14px; }
+  .term { padding: 12px 10px 40vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
