@@ -7,7 +7,7 @@ Built to **Technical Requirements v2**.
 - Trip planner: 3 durations × 3 moods = 9 route ideas, each can be requested in one step.
 - **Terminal** at `/terminal/` — a browser terminal with the site's places, routes and travel notes as virtual files, plus the quest «Потерянный паспорт» (course project «Собери свой терминал», see `public/terminal/README.md`).
 - **Visitor accounts:** sign up with e-mail and password, a 6-digit confirmation code by e-mail, sign in, password reset by e-mail, “My account” with the visitor’s requests and their status (EN / RU / KY).
-- **Backend + PostgreSQL database:** requests, hosts, site texts, photos, admin sessions, login attempts, stats and the audit log are rows in 11 tables (`db/schema.sql`).
+- **Backend + PostgreSQL database:** requests, hosts, site texts, photos, admin sessions, login attempts, stats and the audit log are rows in 12 tables (`db/schema.sql`).
 - Requests are saved in the database and sent to **Telegram**; the admin inbox has statuses New / In progress / Done.
 - Local hosts apply through the site; only profiles approved in the admin panel are public.
 - Admin panel (EN / RU / KY): homepage texts and photos per language, destinations, contacts, requests, hosts moderation, stats with goals G1–G6, advanced file editing with backups.
@@ -49,7 +49,8 @@ Without `DATABASE_URL` the public site still works and forms go only to Telegram
 | `audit_log` | who did what in the admin panel |
 | `users` | visitor accounts: e-mail (unique), name, scrypt password hash, e-mail confirmed or not |
 | `user_sessions` | visitor sessions — only a SHA-256 hash of the cookie token, 30 days |
-| `email_codes` | 6-digit codes for e-mail confirmation and password reset — only a hash, 15 minutes, 5 tries |
+| `email_codes` | 6-digit codes for password reset — only a hash, 15 minutes, 5 tries |
+| `login_codes` | 6-digit sign-in codes sent to an e-mail (the account may not exist yet) — only a hash, 15 minutes, 5 tries |
 
 `requests.host_id` references `hosts.id`, `requests.user_id` references `users.id`; statuses, request kinds and group size are checked by the database (`CHECK`).
 
@@ -62,7 +63,7 @@ TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/postgres node test
 Creates a temporary database, starts its own server and runs the acceptance checks from the ТЗ
 (27 planner results, login lockout, content save, validation, uploads, requests, hosts, analytics,
 data surviving a restart, rows in the tables, work without a database, visitor sign-up with a real SMTP e-mail to a built-in test mail server,
-confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `87 passed, 0 failed`.
+confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `96 passed, 0 failed`.
 
 ## Telegram notifications
 
@@ -79,9 +80,13 @@ Every trip request, message to a host and host application then arrives in that 
 
 ## Visitor accounts and e-mail
 
-Visitors sign up at `#register` (name, e-mail, password of 8+ characters), sign in at `#login`, and see their requests at `#account`.
-When mail is set up, the site e-mails a 6-digit code to confirm the address (valid 15 minutes, 5 tries); `#forgot` resets the password with a code.
-Without mail settings accounts still work, the address is just not confirmed and password reset is off. Admin → Users lists the accounts.
+Visitors sign in or sign up with just their e-mail: they get a 6-digit code by e-mail and enter it — no password needed
+(`#login`, `#register`, and a window offered once on the first visit; closing it hides it for a week).
+A new account is created only when the code is entered, so every account has a confirmed e-mail.
+A password is optional: it can be set in `#account`, and `#login` → «Sign in with a password» still works;
+an account registered with a password gets no session until its e-mail is confirmed with a code.
+`#account` shows the visitor's requests and their status. Admin → Users lists the accounts.
+Without mail settings the code sign-in is off and the password form is shown instead.
 
 Mail settings (one of the two):
 
@@ -210,7 +215,8 @@ plus `places` and `regions` in `catalog.js`. Add the code to `LANGS` in `lib/app
 | POST /api/uploads | Upload a JPEG/PNG/WebP up to 4 MB (stored in the database) | Yes |
 | POST /api/requests | Send a request (trip, place, host, general) | No |
 | GET /api/requests · PATCH /api/requests/{id} | Inbox and status | Yes |
-| POST /api/auth/register, /api/auth/login, /api/auth/logout · GET /api/auth/me | Visitor accounts | No |
+| POST /api/auth/code, /api/auth/code/verify | Sign in / sign up with a code from the e-mail | No |
+| POST /api/auth/register, /api/auth/login, /api/auth/logout · GET /api/auth/me | Visitor accounts with a password | No |
 | POST /api/auth/verify, /api/auth/resend · PATCH/DELETE /api/auth/me · POST /api/auth/password · GET /api/auth/requests | Confirm e-mail, profile, my requests | Visitor |
 | POST /api/auth/forgot, /api/auth/reset | Password reset by e-mail | No |
 | GET /api/admin/users · DELETE /api/admin/users/{id} | Visitor accounts in the admin panel | Yes |

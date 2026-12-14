@@ -161,7 +161,7 @@ async function main() {
     const h1 = await startServer(DB_URL);
     check('the server connects to PostgreSQL', h1.database === 'connected', JSON.stringify(h1));
     const tables = (await db.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1")).rows.map((r) => r.table_name).join(',');
-    check('all 11 tables are created', tables === 'audit_log,email_codes,hosts,login_attempts,requests,sessions,settings,stats_daily,uploads,user_sessions,users', tables);
+    check('all 12 tables are created', tables === 'audit_log,email_codes,hosts,login_attempts,login_codes,requests,sessions,settings,stats_daily,uploads,user_sessions,users', tables);
     check('the Vercel route form /api?__path=… reaches the API', (await call('GET', '/api?__path=/api/health')).json.database === 'connected');
     const home = await call('GET', '/');
     check('home page is served with a Content Security Policy', home.status === 200 && /default-src 'self'/.test(home.headers.get('content-security-policy') || ''));
@@ -281,20 +281,48 @@ async function main() {
     let r1 = await v1('POST', '/api/auth/register', { name: 'Aida', email: 'not-an-email', password: '123', consent: false });
     check('registration checks the e-mail, password length (8+) and consent', r1.status === 400 && ['email', 'password', 'consent'].every((f) => r1.json.fields.includes(f)), JSON.stringify(r1.json));
     r1 = await v1('POST', '/api/auth/register', { name: 'Aida', email: ' Traveller@Example.COM ', password: 'secret-pass-1', consent: true, lang: 'ru' });
-    check('registration creates the account (201) and signs the visitor in with an HttpOnly cookie',
-      r1.status === 201 && r1.json.user.email === email && r1.json.user.emailVerified === false && r1.json.verificationRequired === true && /th_user=[a-f0-9]{64}; HttpOnly/.test(r1.setCookie), JSON.stringify(r1.json));
+    check('registration creates the account (201) but gives no session until the e-mail is confirmed',
+      r1.status === 201 && r1.json.verificationRequired === true && r1.json.email === email && !/th_user=[a-f0-9]/.test(r1.setCookie) && !r1.json.user, JSON.stringify(r1.json));
     await sleep(200);
     const code1 = lastCode(email);
-    check('a confirmation e-mail with a 6-digit code is sent over SMTP', r1.json.mail === 'sent' && !!code1 && /Ваш код/.test(mails[mails.length - 1].text), JSON.stringify(mails.map((m) => m.to)));
+    check('a code e-mail is sent over SMTP right after registration', r1.json.mail === 'sent' && !!code1 && /Ваш код для входа/.test(mails[mails.length - 1].text), JSON.stringify(mails.map((m) => m.to)));
     check('the same e-mail cannot be registered twice', (await v2('POST', '/api/auth/register', { name: 'X', email: email.toUpperCase(), password: 'another-pass-1', consent: true })).status === 409);
     const urow = (await db.query('SELECT email, password_hash, password_salt FROM users WHERE email = $1', [email])).rows[0];
     check('the user is a row in the users table, the password is stored only as a scrypt hash', !!urow && urow.password_hash.length === 128 && !/secret-pass-1/.test(JSON.stringify(urow)));
-    const wrong = await v1('POST', '/api/auth/verify', { code: code1 === '000000' ? '111111' : '000000' });
+    const early = await v1('POST', '/api/auth/login', { email, password: 'secret-pass-1' });
+    check('the right password before confirmation gives no session, only "verify_required"', early.status === 403 && early.json.error === 'verify_required' && early.json.email === email && !/th_user=[a-f0-9]/.test(early.setCookie));
+    const wrong = await v1('POST', '/api/auth/code/verify', { email, code: code1 === '000000' ? '111111' : '000000' });
     check('a wrong code is refused and the attempts left are shown', wrong.status === 400 && wrong.json.error === 'wrong_code' && wrong.json.attemptsLeft === 4);
-    check('a new code cannot be requested more than once a minute', (await v1('POST', '/api/auth/resend', {})).status === 429);
-    const ok = await v1('POST', '/api/auth/verify', { code: code1 });
-    check('the right code confirms the e-mail', ok.status === 200 && ok.json.user.emailVerified === true);
-    check('the code works only once', (await db.query('SELECT 1 FROM email_codes')).rows.length === 0);
+    check('a new code cannot be requested more than once a minute', (await v1('POST', '/api/auth/code', { email, consent: true })).status === 429);
+    const ok = await v1('POST', '/api/auth/code/verify', { email, code: code1 });
+    check('the right code confirms the e-mail and signs in', ok.status === 200 && ok.json.user.emailVerified === true && ok.json.created === false && /th_user=[a-f0-9]{64}; HttpOnly/.test(ok.setCookie));
+    check('the code works only once', (await db.query('SELECT 1 FROM login_codes')).rows.length === 0 && (await v2('POST', '/api/auth/code/verify', { email, code: code1 })).status === 400);
+
+    console.log('\nSign-in by e-mail code (no password)');
+    const v3 = visitor(), fresh = 'new.traveller@example.com';
+    check('a code request needs consent and a valid e-mail', (await v3('POST', '/api/auth/code', { email: 'nope' })).status === 400);
+    const sent = await v3('POST', '/api/auth/code', { email: fresh, name: 'Bakyt', consent: true, lang: 'en' });
+    await sleep(200);
+    const c3 = lastCode(fresh);
+    check('a code is e-mailed to an address that has no account yet', sent.status === 200 && !!c3 && /sign in/.test(mails[mails.length - 1].text));
+    check('no account is created before the code is entered', (await db.query('SELECT 1 FROM users WHERE email = $1', [fresh])).rows.length === 0);
+    const in3 = await v3('POST', '/api/auth/code/verify', { email: fresh, code: c3 });
+    check('the code creates a confirmed account without a password and signs in', in3.status === 200 && in3.json.created === true && in3.json.user.name === 'Bakyt' &&
+      in3.json.user.emailVerified === true && in3.json.user.hasPassword === false && (await v3('GET', '/api/auth/me')).json.user.email === fresh);
+    check('an account without a password can set one without the "current password"', (await v3('POST', '/api/auth/password', { newPassword: 'first-pass-123' })).status === 200 &&
+      (await v3('GET', '/api/auth/me')).json.user.hasPassword === true);
+    check('after that the password is needed to change it', (await v3('POST', '/api/auth/password', { newPassword: 'second-pass-123' })).status === 401);
+    const v4 = visitor();
+    await sleep(1100);
+    await db.query("UPDATE login_codes SET created_at = now() - interval '2 minutes'");
+    await v4('POST', '/api/auth/code', { email: fresh, consent: true });
+    await sleep(200);
+    const in4 = await v4('POST', '/api/auth/code/verify', { email: fresh, code: lastCode(fresh) });
+    check('an existing account signs in with a code too (created: false)', in4.status === 200 && in4.json.created === false && in4.json.user.name === 'Bakyt');
+    await db.query("UPDATE users SET email_verified = false WHERE email = $1", [fresh]);
+    check('a session of an unconfirmed account does not count', (await v4('GET', '/api/auth/me')).json.user === null && (await v4('GET', '/api/auth/requests')).status === 401);
+    await db.query("UPDATE users SET email_verified = true WHERE email = $1", [fresh]);
+    await db.query('DELETE FROM users WHERE email = $1', [fresh]);
 
     await v1('POST', '/api/requests', { kind: 'trip', idea: 'lakes-3', name: 'Aida', contact: email, group: 3 });
     await call('POST', '/api/requests', { kind: 'general', name: 'Guest', contact: 'guest@example.com' }, { noCookie: true });

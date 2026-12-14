@@ -23,6 +23,9 @@
     emailConfirmation: false,
     myRequests: null,
     resetEmail: '',
+    codeLogin: false,      // the server can e-mail sign-in codes
+    pending: null,         // { email, name, ctx: 'page' | 'modal', note } — waiting for the code from the e-mail
+    usePassword: false,    // #login shows the password form instead of the code form
     flash: null            // one-time message shown on the next account page
   };
 
@@ -488,7 +491,7 @@
   function fmt(str, o) { return String(str).replace(/\{(\w+)\}/g, function (m, k) { return o && o[k] != null ? o[k] : m; }); }
   function authInput(name, label, type, ac, opts) {
     opts = opts || {};
-    var id = 'a-' + name;
+    var id = (opts.prefix || 'a-') + name;
     return '<div class="field"><label for="' + id + '">' + esc(label) + (opts.optional ? '' : ' <span class="req" aria-hidden="true">*</span>') + '</label>' +
       '<input id="' + id + '" name="' + name + '" type="' + type + '" autocomplete="' + ac + '" maxlength="' + (opts.max || 254) + '"' +
       (opts.optional ? '' : ' required aria-required="true"') + (opts.value ? ' value="' + esc(opts.value) + '"' : '') + (opts.extra || '') +
@@ -503,28 +506,116 @@
   function authPage(kicker, title, sub, inner) {
     return pageHead(kicker, title, sub) + '<section class="section section-tight"><div class="container"><div class="auth-card side-card">' + flashHTML() + inner + '</div></div></section>';
   }
+  function consentNote() { return '<p class="muted small consent-note">' + esc(ui().account.consentNote) + '</p>'; }
+  function hp(prefix) { return '<div class="hp" aria-hidden="true"><label for="' + prefix + 'website">Website</label><input id="' + prefix + 'website" name="website" tabindex="-1" autocomplete="off"></div>'; }
+  // Step 2 of every sign-in: the 6-digit code from the e-mail.
+  function codeStep(ctx) {
+    var a = ui().account, p = state.pending, pre = ctx === 'modal' ? 'm-' : 'a-';
+    return '<p class="lead-small">' + icon('mail') + ' ' + esc(p.note || fmt(a.codeSentTo, { email: p.email })) + '</p>' +
+      '<form class="auth-form" data-auth="code-verify" data-ctx="' + ctx + '" novalidate>' +
+      authInput('code', a.code, 'text', 'one-time-code', { max: 6, prefix: pre, extra: ' inputmode="numeric" pattern="[0-9]{6}" class="code-input"' }) +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signInBtn) + '</button>' +
+      '<button class="btn btn-outline" type="button" data-auth-act="resend-code">' + esc(a.resend) + '</button></div>' + authStatus() + '</form>' +
+      '<p class="auth-alt"><button class="btn-link" type="button" data-auth-act="other-code-email">' + esc(a.otherEmail) + '</button></p>';
+  }
+  // Step 1: e-mail (and name for new accounts) → code. No password.
+  function codeForm(ctx, withName, nameRequired) {
+    var a = ui().account, pre = ctx === 'modal' ? 'm-' : 'a-';
+    return '<form class="auth-form" data-auth="code-send" data-ctx="' + ctx + '" novalidate>' +
+      (withName ? authInput('name', nameRequired ? a.name : a.nameOptional, 'text', 'name', { max: 80, prefix: pre, optional: !nameRequired }) : '') +
+      authInput('email', a.email, 'email', 'email', { prefix: pre, extra: ' inputmode="email" spellcheck="false"' }) +
+      hp(pre) + consentNote() +
+      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.getCode) + '</button>' +
+      (ctx === 'modal' ? '<button class="btn btn-outline" type="button" data-auth-act="modal-close">' + esc(a.notNow) + '</button>' : '') +
+      '</div>' + authStatus() + '</form>';
+  }
+  function pendingHere() { return state.pending && state.pending.ctx === 'page'; }
   function registerView() {
     var a = ui().account;
-    return authPage(a.registerKicker, a.registerTitle, a.registerSub,
-      '<form class="auth-form" data-auth="register" novalidate>' +
-      authInput('name', a.name, 'text', 'name', { max: 80 }) +
-      authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
-      authInput('password', a.password, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
-      '<label class="check consent"><input type="checkbox" name="consent" required><span>' + esc(a.consent) + '</span></label>' +
-      '<div class="hp" aria-hidden="true"><label for="a-website">Website</label><input id="a-website" name="website" tabindex="-1" autocomplete="off"></div>' +
-      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signUp) + '</button></div>' + authStatus() + '</form>' +
+    if (pendingHere()) return authPage(a.registerKicker, a.codeTitle, '', codeStep('page'));
+    if (state.authChecked && !state.codeLogin) {              // no mail on the server: the old form with a password
+      return authPage(a.registerKicker, a.registerTitle, a.registerSub,
+        '<form class="auth-form" data-auth="register" novalidate>' +
+        authInput('name', a.name, 'text', 'name', { max: 80 }) +
+        authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
+        authInput('password', a.password, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
+        '<label class="check consent"><input type="checkbox" name="consent" required><span>' + esc(a.consent) + '</span></label>' + hp('a-') +
+        '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signUp) + '</button></div>' + authStatus() + '</form>' +
+        '<p class="auth-alt">' + esc(a.haveAccount) + ' <a href="#login">' + esc(a.signIn) + '</a></p>');
+    }
+    return authPage(a.registerKicker, a.registerTitle, a.registerSubCode,
+      codeForm('page', true, true) +
       '<p class="auth-alt">' + esc(a.haveAccount) + ' <a href="#login">' + esc(a.signIn) + '</a></p>');
   }
   function loginView() {
     var a = ui().account;
-    return authPage(a.loginKicker, a.loginTitle, a.loginSub,
-      '<form class="auth-form" data-auth="login" novalidate>' +
-      authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
-      authInput('password', a.password, 'password', 'current-password', { max: 200 }) +
-      '<p class="auth-forgot"><a href="#forgot">' + esc(a.forgot) + '</a></p>' +
-      '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signIn) + '</button></div>' + authStatus() + '</form>' +
+    if (pendingHere()) return authPage(a.loginKicker, a.codeTitle, '', codeStep('page'));
+    if (state.usePassword || (state.authChecked && !state.codeLogin)) {
+      return authPage(a.loginKicker, a.loginTitle, a.loginSub,
+        '<form class="auth-form" data-auth="login" novalidate>' +
+        authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
+        authInput('password', a.password, 'password', 'current-password', { max: 200 }) +
+        '<p class="auth-forgot"><a href="#forgot">' + esc(a.forgot) + '</a></p>' +
+        '<div class="form-actions"><button class="btn btn-primary" type="submit">' + esc(a.signIn) + '</button></div>' + authStatus() + '</form>' +
+        (state.codeLogin ? '<p class="auth-alt"><button class="btn-link" type="button" data-auth-act="use-code">' + esc(a.useCode) + '</button></p>' : '') +
+        '<p class="auth-alt">' + esc(a.noAccount) + ' <a href="#register">' + esc(a.signUp) + '</a></p>');
+    }
+    return authPage(a.loginKicker, a.loginTitle, a.loginSubCode,
+      codeForm('page', false) +
+      '<p class="auth-alt"><button class="btn-link" type="button" data-auth-act="use-password">' + esc(a.usePassword) + '</button></p>' +
       '<p class="auth-alt">' + esc(a.noAccount) + ' <a href="#register">' + esc(a.signUp) + '</a></p>');
   }
+
+  /* Window offered on the first visit: sign in or sign up by e-mail code. */
+  var MODAL_KEY = 'th-auth-modal';
+  function modalInner() {
+    var a = ui().account;
+    if (state.pending && state.pending.ctx === 'modal') return '<h2 class="h3" id="auth-modal-title">' + esc(a.codeTitle) + '</h2>' + codeStep('modal');
+    return '<h2 class="h3" id="auth-modal-title">' + esc(a.modalTitle) + '</h2><p class="muted">' + esc(a.modalSub) + '</p>' + codeForm('modal', true, false);
+  }
+  function openAuthModal() {
+    if (document.getElementById('auth-modal') || state.user) return;
+    var wrap = document.createElement('div');
+    wrap.id = 'auth-modal';
+    wrap.className = 'auth-modal';
+    wrap.innerHTML = '<div class="auth-modal-backdrop" data-auth-act="modal-close"></div>' +
+      '<div class="auth-modal-box side-card" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">' +
+      '<button class="auth-modal-x" type="button" data-auth-act="modal-close" aria-label="' + esc(ui().nav.close) + '">' + icon('close') + '</button>' +
+      '<div class="auth-modal-body">' + modalInner() + '</div></div>';
+    document.body.appendChild(wrap);
+    document.body.classList.add('modal-open');
+    var first = wrap.querySelector('input:not([tabindex="-1"])'); if (first) first.focus();
+  }
+  function refreshModal() {
+    var body = document.querySelector('#auth-modal .auth-modal-body');
+    if (!body) return;
+    body.innerHTML = modalInner();
+    var first = body.querySelector('input:not([tabindex="-1"])'); if (first) first.focus();
+  }
+  function closeAuthModal(remember) {
+    var m = document.getElementById('auth-modal');
+    if (!m) return;
+    m.parentNode.removeChild(m);
+    document.body.classList.remove('modal-open');
+    if (state.pending && state.pending.ctx === 'modal') state.pending = null;
+    if (remember) store(MODAL_KEY, String(Date.now()));
+  }
+  function modalAllowed() {
+    var v = parseRoute().view;
+    if (!state.codeLogin || state.user || ['login', 'register', 'forgot', 'account'].indexOf(v) >= 0) return false;
+    var last = Number(store(MODAL_KEY)) || 0;
+    if (Date.now() - last < 7 * 24 * 60 * 60 * 1000) return false;     // closed recently — don't bother for a week
+    return !session(MODAL_KEY);                                          // once per visit
+  }
+  function scheduleAuthModal() {
+    if (!modalAllowed()) return;
+    setTimeout(function () {
+      if (!modalAllowed()) return;
+      session(MODAL_KEY, '1');
+      openAuthModal();
+    }, 4000);
+  }
+
   function forgotView() {
     var a = ui().account, inner;
     if (state.authChecked && !state.emailConfirmation) inner = '<p class="form-status error">' + esc(a.mailOff) + '</p><p class="auth-alt"><a href="#contact">' + esc(ui().nav.contact) + '</a></p>';
@@ -578,12 +669,16 @@
       '<p class="muted small">' + esc(a.memberSince) + ' ' + esc(niceDate(u.createdAt)) + '</p>' +
       '<form class="auth-form" data-auth="profile" novalidate>' + authInput('name', a.name, 'text', 'name', { max: 80, value: u.name }) +
       '<div class="form-actions"><button class="btn btn-outline btn-small" type="submit">' + esc(a.save) + '</button></div>' + authStatus() + '</form></div>' +
-      '<div class="side-card"><h2 class="h4">' + esc(a.changePassword) + '</h2><form class="auth-form" data-auth="password" novalidate>' +
-      authInput('currentPassword', a.currentPassword, 'password', 'current-password', { max: 200 }) +
+      '<div class="side-card"><h2 class="h4">' + esc(u.hasPassword ? a.changePassword : a.setPassword) + '</h2>' +
+      (u.hasPassword ? '' : '<p class="muted small">' + esc(a.setPasswordHint) + '</p>') +
+      '<form class="auth-form" data-auth="password" novalidate>' +
+      (u.hasPassword ? authInput('currentPassword', a.currentPassword, 'password', 'current-password', { max: 200 }) : '') +
       authInput('newPassword', a.newPassword, 'password', 'new-password', { max: 200, hint: a.passwordHint, extra: ' minlength="8"' }) +
-      '<div class="form-actions"><button class="btn btn-outline btn-small" type="submit">' + esc(a.changePassword) + '</button></div>' + authStatus() + '</form></div>' +
+      '<div class="form-actions"><button class="btn btn-outline btn-small" type="submit">' + esc(u.hasPassword ? a.changePassword : a.setPassword) + '</button></div>' + authStatus() + '</form></div>' +
       '<details class="side-card danger-card"><summary class="h4">' + esc(a.deleteTitle) + '</summary><p class="muted small">' + esc(a.deleteText) + '</p>' +
-      '<form class="auth-form" data-auth="delete" novalidate>' + authInput('deletePassword', a.deleteConfirm, 'password', 'current-password', { max: 200 }) +
+      '<form class="auth-form" data-auth="delete" novalidate>' + (u.hasPassword
+        ? authInput('deletePassword', a.deleteConfirm, 'password', 'current-password', { max: 200 })
+        : authInput('deleteEmail', a.deleteConfirmEmail, 'email', 'off', { extra: ' inputmode="email" spellcheck="false"' })) +
       '<div class="form-actions"><button class="btn btn-danger btn-small" type="submit">' + esc(a.deleteBtn) + '</button></div>' + authStatus() + '</form></details>' +
       '</aside></div></section>';
   }
@@ -600,7 +695,7 @@
   }
   function loadUser() {
     return fetchJSON(API + '/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }, 5000).then(function (d) {
-      state.user = d.user || null; state.emailConfirmation = !!d.emailConfirmation;
+      state.user = d.user || null; state.emailConfirmation = !!d.emailConfirmation; state.codeLogin = !!d.codeLogin;
     }).catch(function () { state.user = null; }).then(function () { state.authChecked = true; });
   }
 
@@ -812,6 +907,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.getElementById('auth-modal')) { closeAuthModal(!state.user); return; }
     var pill = e.target.closest && e.target.closest('.planner .pill');
     if (!pill) return;
     var keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -929,6 +1025,7 @@
     else if (code === 'too_many') msg = a.tooMany;
     else if (code === 'mail_not_configured') msg = a.mailOff;
     else if (code === 'mail_failed') msg = a.mailFailed;
+    else if (code === 'confirm_email') { msg = a.confirmEmail; markInvalid(form, ['deleteEmail']); }
     else if (code === 'sign_in_required') { state.user = null; render(); return; }
     else if (err.status === 503) msg = a.unavailable;
     else msg = a.network;
@@ -946,6 +1043,16 @@
     } else if (kind === 'login') {
       req.url = '/auth/login'; busy = a.signingIn; req.data = { email: val('email'), password: val('password') };
       if (!req.data.email) bad.push('email'); if (!req.data.password) bad.push('password');
+    } else if (kind === 'code-send') {
+      req.url = '/auth/code'; busy = a.sending;
+      req.data = { email: val('email'), name: val('name'), consent: true, website: val('website'), lang: state.lang };
+      if (!EMAIL_OK.test(req.data.email)) bad.push('email');
+      var nameEl = form.querySelector('[name="name"]');
+      if (nameEl && nameEl.required && !req.data.name) bad.push('name');
+    } else if (kind === 'code-verify') {
+      req.url = '/auth/code/verify'; busy = a.signingIn;
+      req.data = { email: state.pending ? state.pending.email : '', name: state.pending ? state.pending.name : '', code: val('code').replace(/\s+/g, '') };
+      if (!/^\d{6}$/.test(req.data.code)) bad.push('code');
     } else if (kind === 'verify') {
       req.url = '/auth/verify'; req.data = { code: val('code').replace(/\s+/g, '') };
       if (!/^\d{6}$/.test(req.data.code)) bad.push('code');
@@ -960,10 +1067,12 @@
       if (!req.data.name) bad.push('name');
     } else if (kind === 'password') {
       req.url = '/auth/password'; busy = a.saving; req.data = { currentPassword: val('currentPassword'), newPassword: val('newPassword') };
-      if (!req.data.currentPassword) bad.push('currentPassword'); if (req.data.newPassword.length < 8) bad.push('newPassword');
+      if (form.querySelector('[name="currentPassword"]') && !req.data.currentPassword) bad.push('currentPassword');
+      if (req.data.newPassword.length < 8) bad.push('newPassword');
     } else if (kind === 'delete') {
-      req.url = '/auth/me'; req.method = 'DELETE'; req.data = { password: val('deletePassword') };
-      if (!req.data.password) bad.push('deletePassword');
+      req.url = '/auth/me'; req.method = 'DELETE'; req.data = { password: val('deletePassword'), email: val('deleteEmail') };
+      if (form.querySelector('[name="deletePassword"]') && !req.data.password) bad.push('deletePassword');
+      if (form.querySelector('[name="deleteEmail"]') && !req.data.email) bad.push('deleteEmail');
     } else return;
     if (bad.length) { markInvalid(form, bad); statusMsg(form, 'error', esc(a.invalid)); return; }
     markInvalid(form, []);
@@ -971,6 +1080,32 @@
     btn.disabled = true; btn.textContent = busy;
     fetchJSON(API + req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req.data) }, 15000).then(function (d) {
       btn.disabled = false; btn.textContent = label;
+      var ctx = form.getAttribute('data-ctx') || 'page';
+      if (kind === 'code-send') {
+        state.pending = { email: req.data.email, name: req.data.name, ctx: ctx };
+        if (ctx === 'modal') refreshModal(); else { render({ keepScroll: true }); var cc = document.querySelector('[name="code"]'); if (cc) cc.focus(); }
+        return;
+      }
+      if (kind === 'code-verify') {
+        state.user = d.user; state.myRequests = null; state.pending = null; state.usePassword = false;
+        if (ctx === 'modal') {
+          var body = document.querySelector('#auth-modal .auth-modal-body');
+          if (body) body.innerHTML = '<h2 class="h3" id="auth-modal-title">' + esc(d.created ? a.welcomeNew : a.welcomeBack) + '</h2>' +
+            '<p>' + esc(fmt(a.hello, { name: d.user.name })) + '. ' + esc(a.doneSignedIn) + '</p>' +
+            '<div class="form-actions"><a class="btn btn-primary" href="#account" data-auth-act="modal-close">' + esc(a.goAccount) + '</a>' +
+            '<button class="btn btn-outline" type="button" data-auth-act="modal-close">' + esc(ui().nav.close) + '</button></div>';
+          render({ keepScroll: true });
+          return;
+        }
+        state.flash = { kind: 'ok', text: d.created ? a.welcomeNew : a.welcomeBack };
+        if (location.hash === '#account') render(); else location.hash = 'account';
+        return;
+      }
+      if (kind === 'register' && d.verificationRequired) {          // password sign-up: the code is already on its way
+        state.pending = { email: d.email, name: req.data.name, ctx: 'page' };
+        render({ keepScroll: true });
+        return;
+      }
       if (kind === 'register' || kind === 'login' || kind === 'reset') {
         state.user = d.user || null; state.myRequests = null; state.resetEmail = '';
         if (kind === 'register' && d.mail === 'failed') state.flash = { kind: 'error', text: a.mailFailed };
@@ -991,12 +1126,36 @@
       }
     }).catch(function (err) {
       btn.disabled = false; btn.textContent = label;
+      if (kind === 'login' && err && err.status === 403 && err.body && err.body.error === 'verify_required') {
+        state.pending = { email: err.body.email, ctx: 'page', note: fmt(a.verifyRequired, { email: err.body.email }) };
+        state.usePassword = false;
+        render({ keepScroll: true });
+        return;
+      }
       authError(form, err);
     });
   }
   function authAction(el) {
     var a = ui().account, act = el.getAttribute('data-auth-act');
     if (act === 'other-email') { state.resetEmail = ''; render({ keepScroll: true }); return; }
+    if (act === 'modal-close') { closeAuthModal(!state.user); return; }
+    if (act === 'use-password') { state.usePassword = true; render({ keepScroll: true }); return; }
+    if (act === 'use-code') { state.usePassword = false; render({ keepScroll: true }); return; }
+    if (act === 'other-code-email') {
+      var wasModal = state.pending && state.pending.ctx === 'modal';
+      state.pending = null;
+      if (wasModal) refreshModal(); else render({ keepScroll: true });
+      return;
+    }
+    if (act === 'resend-code') {
+      var f = el.closest('form'), p = state.pending; if (!p) return;
+      el.disabled = true;
+      fetchJSON(API + '/auth/code', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: p.email, name: p.name || '', consent: true, lang: state.lang }) }, 15000).then(function () {
+        statusMsg(f, 'ok', icon('check') + ' ' + esc(a.resent));
+      }).catch(function (err) { authError(f, err); }).then(function () { setTimeout(function () { el.disabled = false; }, 30000); });
+      return;
+    }
     if (act === 'logout') {
       el.disabled = true;
       fetch(API + '/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () {
@@ -1028,7 +1187,7 @@
     state.lang = detectLang();
     render({ initial: true });
     window.addEventListener('hashchange', function () { state.menuOpen = false; render(); });
-    loadUser().then(function () { render({ keepScroll: true, initial: true }); });
+    loadUser().then(function () { render({ keepScroll: true, initial: true }); scheduleAuthModal(); });
     if (!session('th-visit')) { session('th-visit', '1'); track('visit'); }
 
     fetchJSON(API + '/content', { headers: { Accept: 'application/json' } }, 4000).then(function (data) {

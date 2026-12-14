@@ -133,3 +133,17 @@ CREATE TABLE IF NOT EXISTS email_codes (
 -- Requests sent by a signed-in visitor are linked to the account ("My requests").
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS user_id bigint REFERENCES users (id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS requests_user_idx ON requests (user_id, created_at DESC);
+
+-- Sign-in by e-mail code (no password needed). One pending code per address; only its hash is stored.
+-- Also used to confirm the address after a sign-up with a password: no session until the code is entered.
+CREATE TABLE IF NOT EXISTS login_codes (
+  email       text PRIMARY KEY CHECK (email = lower(email)),
+  code_hash   text NOT NULL,
+  attempts    int NOT NULL DEFAULT 0,
+  name        text,
+  lang        text NOT NULL DEFAULT 'en',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL
+);
+-- Accounts created by a code have no password until the visitor sets one.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS has_password boolean NOT NULL DEFAULT true;

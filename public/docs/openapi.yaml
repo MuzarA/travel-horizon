@@ -14,8 +14,9 @@ info:
     **Authentication.** `POST /api/login` sets the `th_admin` cookie (HttpOnly, SameSite=Strict, 12 h).
     Routes with the lock icon need this cookie.
 
-    **Visitor accounts.** Travellers can sign up with an e-mail and password (`POST /api/auth/register`). The site sends a 6-digit
-    confirmation code by e-mail (SMTP or Resend; without mail settings the address is accepted without confirmation).
+    **Visitor accounts.** Travellers sign in or sign up with just an e-mail: `POST /api/auth/code` e-mails a 6-digit code,
+    `POST /api/auth/code/verify` signs in (and creates the account if it is new). A password is optional. The e-mail must be
+    confirmed before any session is given (SMTP or Resend; without mail settings accounts work without confirmation).
     The visitor session is the `th_user` cookie (HttpOnly, SameSite=Lax, 30 days). Requests sent while signed in appear in
     `GET /api/auth/requests`.
 
@@ -233,14 +234,148 @@ paths:
                   database:
                     type: boolean
                     example: true
+  /api/auth/code:
+    post:
+      tags:
+      - account
+      summary: Send a sign-in code to an e-mail (no password)
+      operationId: sendLoginCode
+      description: Works for new and existing addresses with the same answer. The account is created only when the code is entered (`POST /api/auth/code/verify`). The code is valid 15 minutes, 5 tries;
+        a new one at most once a minute. 10 requests per hour per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: &id001
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
+                name:
+                  type: string
+                  maxLength: 80
+                  description: used if the account is new
+                  example: Aida
+                lang:
+                  $ref: '#/components/schemas/Lang'
+                consent:
+                  type: boolean
+                  enum:
+                  - true
+              required:
+              - email
+              - consent
+            example:
+              email: aida@example.com
+              name: Aida
+              lang: ru
+              consent: true
+      responses:
+        '200':
+          description: Code e-mailed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          description: Too many requests, or a code was sent less than a minute ago
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: wait
+                  retryAfterSeconds:
+                    type: integer
+                    example: 60
+        '502':
+          description: The mail server did not accept the e-mail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_failed
+        '503':
+          description: Mail is not configured or no database
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: mail_not_configured
+  /api/auth/code/verify:
+    post:
+      tags:
+      - account
+      summary: Sign in (or sign up) with the code
+      operationId: verifyLoginCode
+      description: 'Right code → session cookie. If the address has no account yet, a confirmed account without a password is created (`created: true`). Also confirms the e-mail of an account registered
+        with a password.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: *id001
+                code:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  example: '482913'
+              required:
+              - email
+              - code
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+                  created:
+                    type: boolean
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
+        '400':
+          $ref: '#/components/responses/CodeError'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '503':
+          $ref: '#/components/responses/NoDatabase'
   /api/auth/register:
     post:
       tags:
       - account
       summary: Sign up with e-mail and password
       operationId: register
-      description: Creates the account and signs the visitor in. When mail is configured, a 6-digit code is e-mailed (valid 15 minutes, 5 tries) and `emailVerified` stays false until `POST /api/auth/verify`.
-        E-mail is case-insensitive. 10 sign-ups per hour per IP.
+      description: 'With mail configured: creates an unconfirmed account and e-mails a sign-in code; there is **no session** until the code is entered at `POST /api/auth/code/verify`. Without mail settings
+        the account is confirmed at once and signed in. E-mail is case-insensitive. 10 sign-ups per hour per IP.'
       requestBody:
         required: true
         content:
@@ -275,12 +410,7 @@ paths:
               - consent
       responses:
         '201':
-          description: Account created, visitor signed in
-          headers:
-            Set-Cookie:
-              schema:
-                type: string
-                example: th_user=9c1e…; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000; Secure
+          description: Account created
           content:
             application/json:
               schema:
@@ -289,16 +419,18 @@ paths:
                   ok:
                     type: boolean
                     example: true
-                  user:
-                    $ref: '#/components/schemas/User'
                   verificationRequired:
                     type: boolean
+                    example: true
+                  email: *id001
                   mail:
                     type: string
                     enum:
                     - sent
                     - failed
                     - 'off'
+                  user:
+                    $ref: '#/components/schemas/User'
         '400':
           $ref: '#/components/responses/Invalid'
         '409':
@@ -433,7 +565,8 @@ paths:
       - account
       summary: Sign in
       operationId: userLogin
-      description: 5 wrong passwords from one IP block visitor sign-in for 15 minutes.
+      description: '5 wrong passwords from one IP block visitor sign-in for 15 minutes. If the password is right but the e-mail is not confirmed yet, no session is given: a code is e-mailed and the answer
+        is 403 `verify_required`.'
       requestBody:
         required: true
         content:
@@ -499,6 +632,23 @@ paths:
                     example: 900
         '503':
           $ref: '#/components/responses/NoDatabase'
+        '403':
+          description: E-mail not confirmed yet — a code was sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: verify_required
+                  email: *id001
+                  mail:
+                    type: string
+                    enum:
+                    - sent
+                    - failed
+                    - wait
   /api/auth/logout:
     post:
       tags:
@@ -584,7 +734,7 @@ paths:
       operationId: deleteMe
       security:
       - userCookie: []
-      description: Needs the password. Sessions and codes are deleted; requests stay with the team, unlinked.
+      description: 'With a password: send `password`. An account without a password confirms by typing its `email`. Requests stay with the team, unlinked.'
       requestBody:
         required: true
         content:
@@ -594,8 +744,8 @@ paths:
               properties:
                 password:
                   type: string
-              required:
-              - password
+                email: *id001
+              required: []
       responses:
         '200':
           description: Deleted, cookie cleared
@@ -625,7 +775,7 @@ paths:
       operationId: changePassword
       security:
       - userCookie: []
-      description: Closes the visitor's other sessions.
+      description: '`currentPassword` is required only if the account already has a password (accounts made by a code set their first password without it). Closes the visitor''s other sessions.'
       requestBody:
         required: true
         content:
@@ -2168,6 +2318,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        hasPassword:
+          type: boolean
+          description: false for accounts created by an e-mail code until a password is set
+          example: false
     AdminUser:
       allOf:
       - $ref: '#/components/schemas/User'
