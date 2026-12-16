@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Nomad Horizon API",
+    "title": "TravelHorizon API",
     "version": "3.0.0",
-    "description": "REST API of **Nomad Horizon**, a travel website for foreign tourists visiting Kyrgyzstan\n(trip planner, trip requests, P2P local hosts, admin panel).\n\n* Backend: Node.js (no dependencies), deployed on Vercel as a serverless function.\n* Database: PostgreSQL (Neon). Without `DATABASE_URL` the public forms still work\n  and are delivered to Telegram; routes that need the database return `503`.\n* Every request and host application is saved to the database and duplicated to a Telegram bot.\n\n**Authentication.** `POST /api/login` sets the `th_admin` cookie (HttpOnly, SameSite=Strict, 12 h).\nRoutes with the lock icon need this cookie.\n\n**Visitor accounts.** Travellers sign in or sign up with just an e-mail: `POST /api/auth/code` e-mails a 6-digit code,\n`POST /api/auth/code/verify` signs in (and creates the account if it is new). A password is optional. The e-mail must be\nconfirmed before any session is given (SMTP or Resend; without mail settings accounts work without confirmation).\nThe visitor session is the `th_user` cookie (HttpOnly, SameSite=Lax, 30 days). Requests sent while signed in appear in\n`GET /api/auth/requests`.\n\n**Request rules.** For every non-GET call to `/api/…` the `Origin` header (if present) must match the site host,\notherwise `403 bad_origin`. The body must be `application/json` (except `/api/track`,\n`/api/uploads`, `/api/logout`), otherwise `415 json_required`.\n\n**Errors** are JSON: `{\"error\": \"<code>\", ...extra}`.\n",
+    "description": "REST API of **Nomad Horizon**, a travel website for foreign tourists visiting Kyrgyzstan\n(trip planner, trip requests, P2P local hosts, admin panel).\n\n* Backend: Node.js (no dependencies), deployed on Vercel as a serverless function.\n* Database: PostgreSQL (Neon). Without `DATABASE_URL` the public forms still work\n  and are delivered to Telegram; routes that need the database return `503`.\n* Every request and host application is saved to the database and duplicated to a Telegram bot.\n\n**Authentication.** `POST /api/login` sets the `th_admin` cookie (HttpOnly, SameSite=Strict, 12 h).\nRoutes with the lock icon need this cookie.\n\n**Visitor accounts.** Travellers sign in or sign up with just an e-mail: `POST /api/auth/code` e-mails a 6-digit code,\n`POST /api/auth/code/verify` signs in (and creates the account if it is new). A password is optional. The e-mail must be\nconfirmed before any session is given (SMTP or Resend; without mail settings accounts work without confirmation).\nThe visitor session is the `th_user` cookie (HttpOnly, SameSite=Lax, 30 days). Requests sent while signed in appear in\n`GET /api/auth/requests`.\n\n**Request rules.** For every non-GET call to `/api/…` the `Origin` header (if present) must match the site host,\notherwise `403 bad_origin`. The body must be `application/json` (except `/api/track`,\n`/api/uploads`, `/api/logout`), otherwise `415 json_required`.\n\n**Errors** are JSON: `{\"error\": \"<code>\", ...extra}`.\n\n\n**Trying cookie-protected methods here.** The session cookies are HttpOnly, so the *Authorize* button cannot set them.\nInstead run `POST /api/login` (admin) or `POST /api/auth/code` → `POST /api/auth/code/verify` (visitor) with *Try it out*:\nthe browser keeps the cookie and the protected methods work on this page.",
     "contact": {
       "name": "Aliiaskarov Muzar",
       "url": "https://github.com/MuzarA/travel-horizon"
@@ -11,12 +11,8 @@
   },
   "servers": [
     {
-      "url": "https://travel-horizon-tawny.vercel.app",
-      "description": "Production (Vercel)"
-    },
-    {
-      "url": "http://127.0.0.1:4173",
-      "description": "Local (node server.js)"
+      "url": "/",
+      "description": "This site"
     }
   ],
   "tags": [
@@ -2332,7 +2328,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "th_user",
-        "description": "Visitor session cookie set by `POST /api/auth/register`, `/api/auth/login` or `/api/auth/reset`. 64 hex characters, valid 30 days."
+        "description": "Visitor session cookie set by `POST /api/auth/code/verify`, `/api/auth/login` or `/api/auth/reset`. 64 hex characters, valid 30 days."
       }
     },
     "parameters": {

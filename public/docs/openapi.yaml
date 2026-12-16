@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Nomad Horizon API
+  title: TravelHorizon API
   version: 3.0.0
-  description: |
+  description: |-
     REST API of **Nomad Horizon**, a travel website for foreign tourists visiting Kyrgyzstan
     (trip planner, trip requests, P2P local hosts, admin panel).
 
@@ -25,14 +25,17 @@ info:
     `/api/uploads`, `/api/logout`), otherwise `415 json_required`.
 
     **Errors** are JSON: `{"error": "<code>", ...extra}`.
+
+
+    **Trying cookie-protected methods here.** The session cookies are HttpOnly, so the *Authorize* button cannot set them.
+    Instead run `POST /api/login` (admin) or `POST /api/auth/code` → `POST /api/auth/code/verify` (visitor) with *Try it out*:
+    the browser keeps the cookie and the protected methods work on this page.
   contact:
     name: Aliiaskarov Muzar
     url: https://github.com/MuzarA/travel-horizon
 servers:
-- url: https://travel-horizon-tawny.vercel.app
-  description: Production (Vercel)
-- url: http://127.0.0.1:4173
-  description: Local (node server.js)
+- url: /
+  description: This site
 tags:
 - name: system
   description: Service status
@@ -249,7 +252,7 @@ paths:
             schema:
               type: object
               properties:
-                email: &id001
+                email:
                   type: string
                   format: email
                   maxLength: 254
@@ -334,7 +337,11 @@ paths:
             schema:
               type: object
               properties:
-                email: *id001
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
                 code:
                   type: string
                   pattern: ^[0-9]{6}$
@@ -422,7 +429,11 @@ paths:
                   verificationRequired:
                     type: boolean
                     example: true
-                  email: *id001
+                  email:
+                    type: string
+                    format: email
+                    maxLength: 254
+                    example: aida@example.com
                   mail:
                     type: string
                     enum:
@@ -642,7 +653,11 @@ paths:
                   error:
                     type: string
                     example: verify_required
-                  email: *id001
+                  email:
+                    type: string
+                    format: email
+                    maxLength: 254
+                    example: aida@example.com
                   mail:
                     type: string
                     enum:
@@ -744,7 +759,11 @@ paths:
               properties:
                 password:
                   type: string
-                email: *id001
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  example: aida@example.com
               required: []
       responses:
         '200':
@@ -1502,7 +1521,7 @@ components:
       type: apiKey
       in: cookie
       name: th_user
-      description: Visitor session cookie set by `POST /api/auth/register`, `/api/auth/login` or `/api/auth/reset`. 64 hex characters, valid 30 days.
+      description: Visitor session cookie set by `POST /api/auth/code/verify`, `/api/auth/login` or `/api/auth/reset`. 64 hex characters, valid 30 days.
   parameters:
     RequestId:
       name: requestId
