@@ -542,6 +542,7 @@
       modalTitle: 'Sign in with your e-mail', modalSub: 'Keep your trip requests in one place and see their status. No password — just a code from the e-mail.', notNow: 'Not now',
       setPassword: 'Set a password', setPasswordHint: 'You sign in with a code from the e-mail. You can add a password if you prefer.',
       deleteConfirmEmail: 'Type your e-mail to confirm', confirmEmail: 'The e-mail does not match.',
+      googleSoon: 'Sign in with Google is coming soon. For now, sign in with a code from the e-mail below.',
       withGoogle: 'Sign in with Google', orEmail: 'or with your e-mail', googleOk: 'You are signed in with Google.', googleFailed: 'Could not sign in with Google. Try again or use a code from the e-mail.', googleUnverified: 'Google did not confirm this e-mail. Please use a code from the e-mail instead.',
       generalRequest: 'General question',
       signedInAs: 'Signed in as {name}. Your request will appear in your account.'
@@ -582,6 +583,7 @@
       modalTitle: 'Войдите по почте', modalSub: 'Все ваши заявки на поездки — в одном месте, со статусом. Пароль не нужен — только код из письма.', notNow: 'Не сейчас',
       setPassword: 'Задать пароль', setPasswordHint: 'Сейчас вы входите по коду из письма. Пароль можно добавить, если так удобнее.',
       deleteConfirmEmail: 'Введите вашу почту для подтверждения', confirmEmail: 'Почта не совпадает.',
+      googleSoon: 'Вход через Google скоро появится. Пока войдите по коду из письма — форма ниже.',
       withGoogle: 'Войти через Google', orEmail: 'или по почте', googleOk: 'Вы вошли через Google.', googleFailed: 'Не получилось войти через Google. Попробуйте ещё раз или войдите по коду из письма.', googleUnverified: 'Google не подтвердил эту почту. Войдите по коду из письма.',
       generalRequest: 'Общий вопрос',
       signedInAs: 'Вы вошли как {name}. Заявка появится в вашем кабинете.'
@@ -622,6 +624,7 @@
       modalTitle: 'Почта менен кириңиз', modalSub: 'Саякатка бардык өтүнмөлөрүңүз бир жерде, абалы менен. Сырсөз керек эмес — каттагы код гана.', notNow: 'Азыр эмес',
       setPassword: 'Сырсөз коюу', setPasswordHint: 'Азыр сиз каттагы код менен киресиз. Ыңгайлуу болсо, сырсөз кошсоңуз болот.',
       deleteConfirmEmail: 'Ырастоо үчүн почтаңызды жазыңыз', confirmEmail: 'Почта дал келбейт.',
+      googleSoon: 'Google менен кирүү жакында болот. Азырынча төмөнкү форма аркылуу каттагы код менен кириңиз.',
       withGoogle: 'Google менен кирүү', orEmail: 'же почта менен', googleOk: 'Сиз Google менен кирдиңиз.', googleFailed: 'Google менен кирүү болбоду. Кайра аракет кылыңыз же каттагы код менен кириңиз.', googleUnverified: 'Google бул почтаны ырастаган жок. Каттагы код менен кириңиз.',
       generalRequest: 'Жалпы суроо',
       signedInAs: 'Сиз {name} катары кирдиңиз. Өтүнмө кабинетиңизде көрүнөт.'

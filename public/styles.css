@@ -460,3 +460,6 @@ body.modal-open { overflow: hidden; }
 .btn-google .g-logo { width: 20px; height: 20px; flex: none; }
 .or-line { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 14px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+button.btn-google { cursor: pointer; }
+.google-soon { margin: 8px 0 0; text-align: center; }
+.google-soon:empty { display: none; }
