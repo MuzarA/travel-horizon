@@ -78,6 +78,29 @@ const smtp = net.createServer((sock) => {
   });
   w('220 test smtp');
 });
+/* A tiny stand-in for Google's token and userinfo endpoints. */
+const http = require('http');
+const GOOGLE_PORT = PORT + 700;
+const google = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/token') {
+      const f = new URLSearchParams(body);
+      if (f.get('client_secret') !== 'g-secret' || !['good', 'unverified'].includes(f.get('code'))) { res.statusCode = 400; return res.end('{"error":"invalid_grant"}'); }
+      return res.end(JSON.stringify({ access_token: 'at-' + f.get('code'), token_type: 'Bearer' }));
+    }
+    if (req.url === '/userinfo') {
+      const t = (req.headers.authorization || '').replace('Bearer ', '');
+      if (t === 'at-good') return res.end(JSON.stringify({ email: 'Google.User@Gmail.com', email_verified: true, name: 'Gulnara', locale: 'ru' }));
+      if (t === 'at-unverified') return res.end(JSON.stringify({ email: 'x@example.com', email_verified: false }));
+      res.statusCode = 401; return res.end('{}');
+    }
+    res.statusCode = 404; res.end('{}');
+  });
+});
+
 function lastCode(to) {
   const m = mails.filter((x) => x.to === to).pop();
   const c = m && /(\d{6})/.exec(m.text);
@@ -114,6 +137,7 @@ function emptyDeep(o, prefix) { return keysDeep(o, prefix).filter((k) => { const
 
 async function main() {
   await new Promise((r) => smtp.listen(SMTP_PORT, '127.0.0.1', r));
+  await new Promise((r) => google.listen(GOOGLE_PORT, '127.0.0.1', r));
   console.log('\nTranslations and planner');
   const TH = loadTH();
   let routesOk = 0;
@@ -138,7 +162,9 @@ async function main() {
   async function startServer(databaseUrl) {
     server = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
       env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DATABASE_URL: databaseUrl, POSTGRES_URL: '', ADMIN_PASSWORD: PASSWORD, LOGIN_BLOCK_SECONDS: '2', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', VERCEL: '',
-        SMTP_HOST: '127.0.0.1', SMTP_PORT: String(SMTP_PORT), SMTP_USER: 'site@test.kg', SMTP_PASS: 'smtp-secret', SMTP_ALLOW_PLAIN: '1', RESEND_API_KEY: '', MAIL_FROM: '', MAIL_LOG_CODES: '' }),
+        SMTP_HOST: '127.0.0.1', SMTP_PORT: String(SMTP_PORT), SMTP_USER: 'site@test.kg', SMTP_PASS: 'smtp-secret', SMTP_ALLOW_PLAIN: '1', RESEND_API_KEY: '', MAIL_FROM: '', MAIL_LOG_CODES: '',
+        GOOGLE_CLIENT_ID: 'g-client', GOOGLE_CLIENT_SECRET: 'g-secret', GOOGLE_AUTH_URL: '',
+        GOOGLE_TOKEN_URL: 'http://127.0.0.1:' + GOOGLE_PORT + '/token', GOOGLE_USERINFO_URL: 'http://127.0.0.1:' + GOOGLE_PORT + '/userinfo' }),
       stdio: ['ignore', 'pipe', 'pipe']
     });
     server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
@@ -324,6 +350,30 @@ async function main() {
     await db.query("UPDATE users SET email_verified = true WHERE email = $1", [fresh]);
     await db.query('DELETE FROM users WHERE email = $1', [fresh]);
 
+    console.log('\nSign in with Google');
+    const raw = (url, cookie) => fetch(BASE + url, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
+    check('/api/auth/me says Google sign-in is on', (await v3('GET', '/api/auth/me')).json.google === true);
+    const g1 = await raw('/api/auth/google');
+    const gloc = g1.headers.get('location') || '', gset = g1.headers.get('set-cookie') || '';
+    const gstate = (/th_gstate=([a-f0-9]{48})/.exec(gset) || [])[1];
+    check('/api/auth/google sends the visitor to Google with client id, callback and a random state',
+      g1.status === 302 && gloc.startsWith('https://accounts.google.com/o/oauth2/v2/auth?') && /client_id=g-client/.test(gloc) &&
+      gloc.includes(encodeURIComponent(BASE + '/api/auth/google/callback')) && !!gstate && gloc.includes('state=' + gstate) && /HttpOnly/.test(gset), gloc);
+    const gbad = await raw('/api/auth/google/callback?code=good&state=' + 'a'.repeat(48), 'th_gstate=' + gstate);
+    check('a callback with a wrong state is refused (no session)', gbad.status === 302 && /auth=google_failed/.test(gbad.headers.get('location')) && !/th_user=[a-f0-9]/.test(gbad.headers.get('set-cookie') || ''));
+    const gok = await raw('/api/auth/google/callback?code=good&state=' + gstate, 'th_gstate=' + gstate);
+    const gcookie = ((gok.headers.get('set-cookie') || '').match(/th_user=[a-f0-9]{64}/) || [])[0];
+    check('the right callback signs in and goes to the account page', gok.status === 302 && /auth=google_ok#account$/.test(gok.headers.get('location')) && !!gcookie);
+    const gme = await (await fetch(BASE + '/api/auth/me', { headers: { Cookie: gcookie } })).json();
+    check('Google creates a confirmed account with the Google name, no password', gme.user && gme.user.email === 'google.user@gmail.com' && gme.user.name === 'Gulnara' &&
+      gme.user.emailVerified === true && gme.user.hasPassword === false && gme.user.lang === 'ru', JSON.stringify(gme));
+    const g2 = await raw('/api/auth/google'); const st2 = (/th_gstate=([a-f0-9]{48})/.exec(g2.headers.get('set-cookie') || '') || [])[1];
+    const gunv = await raw('/api/auth/google/callback?code=unverified&state=' + st2, 'th_gstate=' + st2);
+    check('an e-mail Google has not confirmed is refused', /auth=google_unverified/.test(gunv.headers.get('location')) && !/th_user=[a-f0-9]/.test(gunv.headers.get('set-cookie') || ''));
+    const gcancel = await raw('/api/auth/google/callback?error=access_denied&state=' + st2, 'th_gstate=' + st2);
+    check('"Cancel" at Google just goes back to the sign-in page', /auth=google_cancelled#login$/.test(gcancel.headers.get('location')));
+    await db.query("DELETE FROM users WHERE email = 'google.user@gmail.com'");
+
     await v1('POST', '/api/requests', { kind: 'trip', idea: 'lakes-3', name: 'Aida', contact: email, group: 3 });
     await call('POST', '/api/requests', { kind: 'general', name: 'Guest', contact: 'guest@example.com' }, { noCookie: true });
     const mine = await v1('GET', '/api/auth/requests');
@@ -373,6 +423,7 @@ async function main() {
     await admin.query('DROP DATABASE IF EXISTS ' + TEST_DB).catch((e) => console.log('could not drop test database: ' + e.message));
     await admin.end();
     smtp.close();
+    google.close();
     fs.rmSync(DATA, { recursive: true, force: true });
   }
   console.log('\n' + passed + ' passed, ' + failed + ' failed\n');

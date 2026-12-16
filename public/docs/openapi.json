@@ -338,6 +338,76 @@
         }
       }
     },
+    "/api/auth/google": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Sign in with Google — start",
+        "operationId": "googleStart",
+        "description": "Redirects the browser to Google's sign-in page (OAuth 2.0, scope `openid email profile`) with a random `state` kept in the `th_gstate` cookie for 10 minutes. Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; without them it redirects to `/?auth=google_off#login`. Open it in the browser, not with *Try it out*.",
+        "responses": {
+          "302": {
+            "description": "To accounts.google.com",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "https://accounts.google.com/o/oauth2/v2/auth?client_id=…&redirect_uri=…&state=…"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/callback": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Sign in with Google — Google returns here",
+        "operationId": "googleCallback",
+        "description": "Checks `state`, exchanges `code` for a token, reads the e-mail from Google. A confirmed Google e-mail signs in (an account without a password is created if needed) and redirects to `/?auth=google_ok#account` with the `th_user` cookie. Otherwise redirects to `/?auth=google_failed|google_unverified|google_cancelled#login`.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "set by Google when the visitor cancels"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Back to the site",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/?auth=google_ok#account"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/code": {
       "post": {
         "tags": [
@@ -1034,6 +1104,14 @@
                     },
                     "database": {
                       "type": "boolean"
+                    },
+                    "google": {
+                      "type": "boolean",
+                      "description": "Sign in with Google is set up"
+                    },
+                    "codeLogin": {
+                      "type": "boolean",
+                      "description": "Sign in by e-mail code is available"
                     }
                   }
                 }

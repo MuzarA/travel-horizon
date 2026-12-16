@@ -64,7 +64,7 @@ TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/postgres node test
 Creates a temporary database, starts its own server and runs the acceptance checks from the ТЗ
 (27 planner results, login lockout, content save, validation, uploads, requests, hosts, analytics,
 data surviving a restart, rows in the tables, work without a database, visitor sign-up with a real SMTP e-mail to a built-in test mail server,
-confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `96 passed, 0 failed`.
+confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `103 passed, 0 failed`.
 
 ## Telegram notifications
 
@@ -88,6 +88,11 @@ A password is optional: it can be set in `#account`, and `#login` → «Sign in 
 an account registered with a password gets no session until its e-mail is confirmed with a code.
 `#account` shows the visitor's requests and their status. Admin → Users lists the accounts.
 Without mail settings the code sign-in is off and the password form is shown instead.
+
+**Sign in with Google** (button on the sign-in, registration and first-visit forms) appears when
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Create them in Google Cloud Console → APIs & Services →
+Credentials → Create credentials → OAuth client ID → Web application, with the authorized redirect URI
+`https://<your-site>/api/auth/google/callback`. Google confirms the e-mail, so no code is needed.
 
 Mail settings (one of the two):
 
@@ -113,6 +118,7 @@ Mail settings (one of the two):
 | `TIME_ZONE` | `Asia/Bishkek` | Day boundaries for stats |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | — | E-mail for visitor accounts (port 465 = TLS, 587 = STARTTLS) |
 | `RESEND_API_KEY` | — | Send e-mail through resend.com instead of SMTP |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | «Sign in with Google» |
 
 ## Before going live
 
@@ -217,6 +223,7 @@ plus `places` and `regions` in `catalog.js`. Add the code to `LANGS` in `lib/app
 | POST /api/requests | Send a request (trip, place, host, general) | No |
 | GET /api/requests · PATCH /api/requests/{id} | Inbox and status | Yes |
 | POST /api/auth/code, /api/auth/code/verify | Sign in / sign up with a code from the e-mail | No |
+| GET /api/auth/google, /api/auth/google/callback | Sign in with Google | No |
 | POST /api/auth/register, /api/auth/login, /api/auth/logout · GET /api/auth/me | Visitor accounts with a password | No |
 | POST /api/auth/verify, /api/auth/resend · PATCH/DELETE /api/auth/me · POST /api/auth/password · GET /api/auth/requests | Confirm e-mail, profile, my requests | Visitor |
 | POST /api/auth/forgot, /api/auth/reset | Password reset by e-mail | No |

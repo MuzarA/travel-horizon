@@ -451,3 +451,12 @@ body.modal-open { overflow: hidden; }
 .auth-modal-x .icon { width: 20px; height: 20px; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .auth-modal-box { animation: none; } }
+
+/* Sign in with Google — Google's branding: white button, colour "G", dark text */
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 18px;
+  background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 999px; font: 500 15px/1.2 Roboto, Arial, sans-serif; text-decoration: none; }
+.btn-google:hover { background: #f8faff; border-color: #1f1f1f; }
+.btn-google:focus-visible { outline: 3px solid #4285f4; outline-offset: 2px; }
+.btn-google .g-logo { width: 20px; height: 20px; flex: none; }
+.or-line { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 14px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

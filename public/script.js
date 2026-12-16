@@ -24,6 +24,7 @@
     myRequests: null,
     resetEmail: '',
     codeLogin: false,      // the server can e-mail sign-in codes
+    google: false,         // "Sign in with Google" is set up on the server
     pending: null,         // { email, name, ctx: 'page' | 'modal', note } — waiting for the code from the e-mail
     usePassword: false,    // #login shows the password form instead of the code form
     flash: null            // one-time message shown on the next account page
@@ -498,13 +499,28 @@
       (opts.hint ? ' aria-describedby="' + id + '-h"' : '') + '>' + (opts.hint ? '<p class="help" id="' + id + '-h">' + esc(opts.hint) + '</p>' : '') + '</div>';
   }
   function authStatus() { return '<div class="form-status" role="status" aria-live="polite"></div>'; }
+  // A message shown once on a page. It survives re-renders of that page and goes away when the visitor moves on.
   function flashHTML() {
-    if (!state.flash) return '';
-    var f = state.flash; state.flash = null;
+    var f = state.flash;
+    if (!f) return '';
+    if (f.shown && f.shown !== location.hash) { state.flash = null; return ''; }
+    f.shown = location.hash;
     return '<div class="form-status ' + f.kind + ' flash">' + (f.kind === 'ok' ? icon('check') + ' ' : '') + esc(f.text) + '</div>';
   }
   function authPage(kicker, title, sub, inner) {
     return pageHead(kicker, title, sub) + '<section class="section section-tight"><div class="container"><div class="auth-card side-card">' + flashHTML() + inner + '</div></div></section>';
+  }
+  // Official Google "G" mark (Google sign-in branding guidelines: white button, colour logo, "Sign in with Google").
+  var GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
+    '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
+    '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
+    '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  function googleBlock() {
+    if (!state.google) return '';
+    var a = ui().account;
+    return '<a class="btn-google" href="/api/auth/google">' + GOOGLE_G + '<span>' + esc(a.withGoogle) + '</span></a>' +
+      '<div class="or-line"><span>' + esc(a.orEmail) + '</span></div>';
   }
   function consentNote() { return '<p class="muted small consent-note">' + esc(ui().account.consentNote) + '</p>'; }
   function hp(prefix) { return '<div class="hp" aria-hidden="true"><label for="' + prefix + 'website">Website</label><input id="' + prefix + 'website" name="website" tabindex="-1" autocomplete="off"></div>'; }
@@ -521,7 +537,7 @@
   // Step 1: e-mail (and name for new accounts) → code. No password.
   function codeForm(ctx, withName, nameRequired) {
     var a = ui().account, pre = ctx === 'modal' ? 'm-' : 'a-';
-    return '<form class="auth-form" data-auth="code-send" data-ctx="' + ctx + '" novalidate>' +
+    return googleBlock() + '<form class="auth-form" data-auth="code-send" data-ctx="' + ctx + '" novalidate>' +
       (withName ? authInput('name', nameRequired ? a.name : a.nameOptional, 'text', 'name', { max: 80, prefix: pre, optional: !nameRequired }) : '') +
       authInput('email', a.email, 'email', 'email', { prefix: pre, extra: ' inputmode="email" spellcheck="false"' }) +
       hp(pre) + consentNote() +
@@ -534,7 +550,7 @@
     var a = ui().account;
     if (pendingHere()) return authPage(a.registerKicker, a.codeTitle, '', codeStep('page'));
     if (state.authChecked && !state.codeLogin) {              // no mail on the server: the old form with a password
-      return authPage(a.registerKicker, a.registerTitle, a.registerSub,
+      return authPage(a.registerKicker, a.registerTitle, a.registerSub, googleBlock() +
         '<form class="auth-form" data-auth="register" novalidate>' +
         authInput('name', a.name, 'text', 'name', { max: 80 }) +
         authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
@@ -551,7 +567,7 @@
     var a = ui().account;
     if (pendingHere()) return authPage(a.loginKicker, a.codeTitle, '', codeStep('page'));
     if (state.usePassword || (state.authChecked && !state.codeLogin)) {
-      return authPage(a.loginKicker, a.loginTitle, a.loginSub,
+      return authPage(a.loginKicker, a.loginTitle, a.loginSub, googleBlock() +
         '<form class="auth-form" data-auth="login" novalidate>' +
         authInput('email', a.email, 'email', 'email', { extra: ' inputmode="email" spellcheck="false"' }) +
         authInput('password', a.password, 'password', 'current-password', { max: 200 }) +
@@ -695,7 +711,7 @@
   }
   function loadUser() {
     return fetchJSON(API + '/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }, 5000).then(function (d) {
-      state.user = d.user || null; state.emailConfirmation = !!d.emailConfirmation; state.codeLogin = !!d.codeLogin;
+      state.user = d.user || null; state.emailConfirmation = !!d.emailConfirmation; state.codeLogin = !!d.codeLogin; state.google = !!d.google;
     }).catch(function () { state.user = null; }).then(function () { state.authChecked = true; });
   }
 
@@ -1186,7 +1202,20 @@
   function start() {
     state.lang = detectLang();
     render({ initial: true });
-    window.addEventListener('hashchange', function () { state.menuOpen = false; render(); });
+    window.addEventListener('hashchange', function () {
+      state.menuOpen = false;
+      if (state.flash && state.flash.shown && state.flash.shown !== location.hash) state.flash = null;
+      render();
+    });
+    var authResult = null;
+    try { authResult = new URLSearchParams(location.search).get('auth'); } catch (e) { authResult = null; }
+    if (authResult) {
+      var ac = ui().account;
+      state.flash = authResult === 'google_ok' ? { kind: 'ok', text: ac.googleOk }
+        : authResult === 'google_cancelled' ? null
+        : { kind: 'error', text: authResult === 'google_unverified' ? ac.googleUnverified : authResult === 'too_many' ? ac.tooMany : ac.googleFailed };
+      try { var clean = new URL(location.href); clean.searchParams.delete('auth'); history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } catch (e) { /* old browser */ }
+    }
     loadUser().then(function () { render({ keepScroll: true, initial: true }); scheduleAuthModal(); });
     if (!session('th-visit')) { session('th-visit', '1'); track('visit'); }
 
