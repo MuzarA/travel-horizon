@@ -64,7 +64,7 @@ TEST_DATABASE_URL=postgres://postgres:password@localhost:5432/postgres node test
 Creates a temporary database, starts its own server and runs the acceptance checks from the ТЗ
 (27 planner results, login lockout, content save, validation, uploads, requests, hosts, analytics,
 data surviving a restart, rows in the tables, work without a database, visitor sign-up with a real SMTP e-mail to a built-in test mail server,
-confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `103 passed, 0 failed`.
+confirmation code, sign-in lockout, password reset, my requests), then drops the database. Expected: `109 passed, 0 failed`.
 
 ## Telegram notifications
 
@@ -250,3 +250,12 @@ plus `places` and `regions` in `catalog.js`. Add the code to `LANGS` in `lib/app
 | kochkor | [On A365, Kochor District, Kyrgyzstan - panoramio.jpg](https://commons.wikimedia.org/wiki/File:On_A365,_Kochor_District,_Kyrgyzstan_-_panoramio.jpg) | ThomasG | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | tash-rabat | [Tash Rabat.JPG](https://commons.wikimedia.org/wiki/File:Tash_Rabat.JPG) | WikiTofu | [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/) |
 | arslanbob | [Walnut forest Arslanbob.jpg](https://commons.wikimedia.org/wiki/File:Walnut_forest_Arslanbob.jpg) | Ekrem Canli | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+
+## /tours/ — frontend for the TravelHorizon API
+
+`/tours/` is a separate frontend for the API documented at https://travelhorizon-1.onrender.com/api-docs/
+(catalog of tours and experiences, enquiry form, sign-up with an e-mail code, sign-in, password reset, account).
+That API accepts only same-origin requests, so the page calls `/api/th1/*` on this site and `lib/app.js`
+forwards them (only the public and customer methods; admin methods are not forwarded; only its own
+`travelhorizon_*` cookies pass through). Set `TH1_API_URL` to point it at another copy of the API.
+The Render server sleeps when idle, so the first request can take up to a minute.

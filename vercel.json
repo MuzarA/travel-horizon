@@ -7,7 +7,7 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "{lib/**,db/**,public/translations.js,public/catalog.js}",
-      "maxDuration": 15
+      "maxDuration": 60
     }
   },
   "redirects": [

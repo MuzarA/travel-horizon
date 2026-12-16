@@ -101,6 +101,32 @@ const google = http.createServer((req, res) => {
   });
 });
 
+/* A stand-in for the TravelHorizon API on Render (used by the /tours/ frontend through /api/th1/*). */
+const TH1_PORT = PORT + 800;
+let th1Last = null;
+const th1 = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => {
+    th1Last = { method: req.method, url: req.url, headers: req.headers, body };
+    res.setHeader('Content-Type', 'application/json');
+    const origin = 'http://127.0.0.1:' + TH1_PORT;
+    if (req.method !== 'GET' && req.headers.origin !== origin) { res.statusCode = 403; return res.end('{"error":"Cross-origin request rejected."}'); }
+    if (req.url === '/api/catalog') return res.end('{"catalog":{"tours":[],"experiences":[]}}');
+    if (req.url === '/api/customer/csrf') {
+      res.setHeader('Set-Cookie', ['travelhorizon_customer_csrf=tok123; Path=/; Domain=travelhorizon-1.onrender.com; SameSite=Strict; Secure', 'other_cookie=x; Path=/']);
+      return res.end('{"csrfToken":"tok123"}');
+    }
+    if (req.url === '/api/customer/login') {
+      const ok = req.headers['x-csrf-token'] === 'tok123' && /travelhorizon_customer_csrf=tok123/.test(req.headers.cookie || '');
+      if (!ok) { res.statusCode = 403; return res.end('{"error":"Request verification failed."}'); }
+      res.setHeader('Set-Cookie', 'travelhorizon_customer=sess9; Path=/; HttpOnly; SameSite=Lax; Secure');
+      return res.end(JSON.stringify({ authenticated: true, customer: { id: 'u1', name: 'Aida', email: JSON.parse(body).email }, csrfToken: 'tok123' }));
+    }
+    res.statusCode = 404; res.end('{"error":"Not found"}');
+  });
+});
+
 function lastCode(to) {
   const m = mails.filter((x) => x.to === to).pop();
   const c = m && /(\d{6})/.exec(m.text);
@@ -138,6 +164,7 @@ function emptyDeep(o, prefix) { return keysDeep(o, prefix).filter((k) => { const
 async function main() {
   await new Promise((r) => smtp.listen(SMTP_PORT, '127.0.0.1', r));
   await new Promise((r) => google.listen(GOOGLE_PORT, '127.0.0.1', r));
+  await new Promise((r) => th1.listen(TH1_PORT, '127.0.0.1', r));
   console.log('\nTranslations and planner');
   const TH = loadTH();
   let routesOk = 0;
@@ -164,6 +191,7 @@ async function main() {
       env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DATABASE_URL: databaseUrl, POSTGRES_URL: '', ADMIN_PASSWORD: PASSWORD, LOGIN_BLOCK_SECONDS: '2', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', VERCEL: '',
         SMTP_HOST: '127.0.0.1', SMTP_PORT: String(SMTP_PORT), SMTP_USER: 'site@test.kg', SMTP_PASS: 'smtp-secret', SMTP_ALLOW_PLAIN: '1', RESEND_API_KEY: '', MAIL_FROM: '', MAIL_LOG_CODES: '',
         GOOGLE_CLIENT_ID: 'g-client', GOOGLE_CLIENT_SECRET: 'g-secret', GOOGLE_AUTH_URL: '',
+        TH1_API_URL: 'http://127.0.0.1:' + TH1_PORT, TH1_TIMEOUT_MS: '5000',
         GOOGLE_TOKEN_URL: 'http://127.0.0.1:' + GOOGLE_PORT + '/token', GOOGLE_USERINFO_URL: 'http://127.0.0.1:' + GOOGLE_PORT + '/userinfo' }),
       stdio: ['ignore', 'pipe', 'pipe']
     });
@@ -374,6 +402,25 @@ async function main() {
     check('"Cancel" at Google just goes back to the sign-in page', /auth=google_cancelled#login$/.test(gcancel.headers.get('location')));
     await db.query("DELETE FROM users WHERE email = 'google.user@gmail.com'");
 
+    console.log('\nFrontend for the TravelHorizon API (/tours/ → /api/th1/* → Render)');
+    const t1 = await fetch(BASE + '/api/th1/catalog', { headers: { Cookie: 'th_user=secret-of-this-site; travelhorizon_customer=abc' } });
+    check('GET /api/th1/catalog is forwarded to the API', t1.status === 200 && (await t1.json()).catalog.tours.length === 0 && th1Last.url === '/api/catalog');
+    check("only the API's own cookies are forwarded, never this site's th_* cookies", th1Last.headers.cookie === 'travelhorizon_customer=abc');
+    const t2 = await fetch(BASE + '/api/th1/customer/csrf');
+    const t2c = t2.headers.getSetCookie();
+    check('its CSRF cookie comes back without the foreign Domain; unrelated cookies are dropped',
+      t2.status === 200 && t2c.length === 1 && /^travelhorizon_customer_csrf=tok123/.test(t2c[0]) && !/Domain=/i.test(t2c[0]), JSON.stringify(t2c));
+    const t3 = await fetch(BASE + '/api/th1/customer/login', { method: 'POST', headers: { Origin: BASE, 'Content-Type': 'application/json', 'X-CSRF-Token': 'tok123', Cookie: 'travelhorizon_customer_csrf=tok123' },
+      body: JSON.stringify({ email: 'a@example.com', password: 'twelve-chars-pass' }) });
+    const t3j = await t3.json();
+    check('POST is forwarded with its own Origin, the CSRF header and cookie; the session cookie comes back',
+      t3.status === 200 && t3j.customer.email === 'a@example.com' && th1Last.headers.origin === 'http://127.0.0.1:' + TH1_PORT &&
+      /^travelhorizon_customer=sess9/.test((t3.headers.getSetCookie() || [])[0] || ''), JSON.stringify(t3j));
+    const t4 = await fetch(BASE + '/api/th1/admin/login', { method: 'POST', headers: { Origin: BASE, 'Content-Type': 'application/json' }, body: '{"username":"a","password":"b"}' });
+    check('admin methods of that API are not reachable through this site', t4.status === 404);
+    const t5 = await fetch(BASE + '/api/th1/customer/login', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' });
+    check('another site cannot use the forwarding (Origin check here)', t5.status === 403);
+
     await v1('POST', '/api/requests', { kind: 'trip', idea: 'lakes-3', name: 'Aida', contact: email, group: 3 });
     await call('POST', '/api/requests', { kind: 'general', name: 'Guest', contact: 'guest@example.com' }, { noCookie: true });
     const mine = await v1('GET', '/api/auth/requests');
@@ -424,6 +471,7 @@ async function main() {
     await admin.end();
     smtp.close();
     google.close();
+    th1.close();
     fs.rmSync(DATA, { recursive: true, force: true });
   }
   console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
